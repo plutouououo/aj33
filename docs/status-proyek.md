@@ -376,11 +376,13 @@ owner → owner ACC di WhatsApp (di luar aplikasi) dan menekan "Selesaikan" di
 - **Pelanggan** punya `city` (kabupaten/kota) dan `district` (kecamatan),
   terisi otomatis dari label dan bisa disunting di halaman pelanggan.
 
-### Produk induk Shopee (tanpa migrasi)
+### Produk induk (tanpa migrasi)
 
 Listing bervarian di Shopee dipetakan ke satu produk induk (`parent_id IS
 NULL` dan punya varian) yang tidak menyimpan stok sendiri; stok, harga, dan
-batch ada di tiap varian. Nama SEO varian adalah teks variasi Shopee-nya
+batch ada di tiap varian. Induk dibuat dari Tambah Produk dengan mencentang
+"Produk induk" (`/produk/baru?induk=1`, dirender `produk/induk-baru.astro`
+lewat `Astro.rewrite`); tanpa JS saklarnya memakai tombol Terapkan. Nama SEO varian adalah teks variasi Shopee-nya
 (mis. `0,8 kg afco`) dan harus sama dengan nama variasi di listing induk,
 dibandingkan setelah dinormalkan seperti pada pencocokan label. Aturannya ada
 di `catalog::service`, dengan satu kalimat per aturan:

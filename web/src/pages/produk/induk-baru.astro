@@ -1,5 +1,6 @@
 ---
 import Galat from '../../components/Galat.astro';
+import SaklarProdukInduk from '../../components/SaklarProdukInduk.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import { api, ApiRequestError, type Category, type PaginatedProducts, type Product } from '../../lib/api';
 import { kembaliKeDaftar } from '../../lib/produk';
@@ -111,12 +112,14 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
 }
 ---
 
-<AppShell judul="Produk Induk Shopee" user={user}>
+<AppShell judul="Tambah Produk Baru" user={user}>
   <nav class="remah" aria-label="Remah roti">
     <a href={kembali}>Produk</a>
     <span aria-hidden="true">›</span>
-    <span aria-current="page">Produk Induk Shopee</span>
+    <span aria-current="page">Tambah Produk Baru</span>
   </nav>
+
+  <SaklarProdukInduk induk={true} dari={dari} />
 
   <Galat pesan={galat} class="mb-4" />
 

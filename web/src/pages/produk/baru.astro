@@ -1,6 +1,7 @@
 ---
 import Galat from '../../components/Galat.astro';
 import IsianHarga from '../../components/IsianHarga.astro';
+import SaklarProdukInduk from '../../components/SaklarProdukInduk.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import { api, ApiRequestError, type Category, type PricingSettings, type Product } from '../../lib/api';
 import { kg } from '../../lib/format';
@@ -9,6 +10,11 @@ import { GagalUnggah, unggahFoto } from '../../lib/blob';
 
 const user = Astro.locals.user!;
 const token = Astro.locals.token!;
+
+// Produk induk berbagi alamat Tambah Produk lewat saklar `?induk=1`, tetapi isian dan aksinya berbeda seluruhnya sehingga dirender halaman tersendiri.
+if (Astro.url.searchParams.get('induk') === '1') {
+  return Astro.rewrite(`/produk/induk-baru${Astro.url.search}`);
+}
 
 // Saringan daftar dititipkan lewat `?dari=` dan diteruskan ke halaman rincian agar Kembali mendarat di daftar yang sama.
 const dari = Astro.url.searchParams.get('dari');
@@ -133,6 +139,8 @@ const BAGIAN = [
     <span aria-hidden="true">›</span>
     <span aria-current="page">Tambah Produk Baru</span>
   </nav>
+
+  <SaklarProdukInduk induk={false} dari={dari} />
 
   <Galat pesan={galat} class="mb-4" />
 
