@@ -16,6 +16,7 @@ use uuid::Uuid;
 pub enum PaymentMethod {
     Cash,
     Transfer,
+    Qris,
     Ewallet,
 }
 
@@ -24,6 +25,7 @@ impl PaymentMethod {
         match self {
             Self::Cash => "cash",
             Self::Transfer => "transfer",
+            Self::Qris => "qris",
             Self::Ewallet => "ewallet",
         }
     }
@@ -718,6 +720,7 @@ fn parse_payment(raw: &str) -> AppResult<PaymentMethod> {
     match raw {
         "cash" => Ok(PaymentMethod::Cash),
         "transfer" => Ok(PaymentMethod::Transfer),
+        "qris" => Ok(PaymentMethod::Qris),
         "ewallet" => Ok(PaymentMethod::Ewallet),
         _ => Err(AppError::conflict("Metode pembayaran lama tidak dikenal.")),
     }

@@ -16,7 +16,8 @@ const laporan = await api<UangMasuk>(`/reports/cash-in?${kueriPeriodeApi(saringa
 const SUMBER = [
   { kunci: 'toko:cash', label: 'Tunai', ket: 'Uang di laci' },
   { kunci: 'toko:transfer', label: 'Transfer', ket: 'Mutasi rekening' },
-  { kunci: 'toko:ewallet', label: 'E-wallet', ket: 'QRIS / dompet digital' },
+  { kunci: 'toko:qris', label: 'QRIS', ket: 'Settlement QRIS' },
+  { kunci: 'toko:ewallet', label: 'E-wallet', ket: 'Dompet digital' },
   { kunci: 'shopee', label: 'Shopee', ket: 'Cair setelah potongan' },
   { kunci: 'tiktok', label: 'Tokopedia', ket: 'Cair setelah potongan' },
 ] as const;
@@ -58,7 +59,7 @@ const butir = laporan.granularity;
   <TabLaporan saringan={saringan} />
   <SaringanPeriode saringan={saringan} />
 
-  <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
+  <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     {SUMBER.map((s) => {
       const j = perSumber.get(s.kunci)!;
       const potongan = j.omzet + j.ongkir - j.diterima;
@@ -73,7 +74,7 @@ const butir = laporan.granularity;
         </div>
       );
     })}
-    <div class="kartu-angka bg-merah-600 text-white">
+    <div class="kartu-angka col-span-2 bg-merah-600 text-white">
       <span class="kartu-angka-label !text-white/80">Total Uang Masuk</span>
       <span class="kartu-angka-nilai">{rupiah(total.diterima)}</span>
       <span class="kartu-angka-bantu !text-white/70">{total.order} order · {labelPeriode(saringan)}</span>

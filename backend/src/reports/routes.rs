@@ -125,7 +125,7 @@ impl ReportQuery {
         let rentang = rentang_kueri(self.period.as_deref(), self.from, self.to)?;
         let payment_method = pilihan(
             self.payment_method,
-            &["cash", "transfer", "ewallet"],
+            &["cash", "transfer", "qris", "ewallet"],
             "Metode pembayaran",
         )?;
         let transaction_type = pilihan(

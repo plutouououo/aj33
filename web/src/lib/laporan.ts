@@ -11,6 +11,7 @@ export const PERIODE = [
 export const METODE = [
   { nilai: 'cash', label: 'Tunai' },
   { nilai: 'transfer', label: 'Transfer' },
+  { nilai: 'qris', label: 'QRIS' },
   { nilai: 'ewallet', label: 'E-Wallet' },
 ] as const;
 
