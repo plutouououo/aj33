@@ -489,8 +489,18 @@
            border-[var(--color-garis)] bg-[var(--color-permukaan)] p-4
            text-[var(--color-teks)] shadow-lg;
   }
+  /* Dialog berisi form (mis. tambah pelanggan): tanpa JS dirender `open` sebagai kartu di alur halaman, `:modal` menjadikannya pop up lewat `showModal()`. */
+  .dialog-borang {
+    @apply static mb-5 w-auto max-w-none rounded-xl border border-[var(--color-garis)]
+           bg-[var(--color-permukaan)] p-4 text-[var(--color-teks)];
+  }
+  .dialog-borang:modal {
+    @apply fixed m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))]
+           overflow-y-auto p-5 shadow-lg;
+  }
   .panel-batch::backdrop,
-  .panel-pelanggan::backdrop {
+  .panel-pelanggan::backdrop,
+  .dialog-borang::backdrop {
     background: rgb(0 0 0 / 0.45);
   }
   /* Pop up pelanggan hanya ada dengan JS (tanpa JS `<select>` biasa yang dipakai); tinggi dibatasi agar daftar yang panjang menggulung di dalam, bukan halaman. */

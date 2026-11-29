@@ -11,6 +11,9 @@ const token = Astro.locals.token!;
 
 let galat: string | null = null;
 let sukses: string | null = null;
+// Galat tambah ditampilkan di dalam pop up beserta isian yang sudah diketik, karena galat di atas halaman tertutup latar pop up.
+let galatTambah: string | null = null;
+let isianTambah: FormData | null = null;
 
 // Pelanggan baru lewat form biasa tanpa JavaScript, pola sama dengan halaman produk.
 if (Astro.request.method === 'POST') {
@@ -31,9 +34,12 @@ if (Astro.request.method === 'POST') {
           district: String(form.get('district') ?? '').trim() || undefined,
         },
       });
-      return Astro.redirect(sesudahAksi(Astro.url, 'tambah'), 303);
+      const asal = new URL(Astro.url);
+      asal.searchParams.delete('tambah');
+      return Astro.redirect(sesudahAksi(asal, 'tambah'), 303);
     } catch (err) {
-      galat = err instanceof ApiRequestError ? err.message : 'Gagal menyimpan pelanggan.';
+      galatTambah = err instanceof ApiRequestError ? err.message : 'Gagal menyimpan pelanggan.';
+      isianTambah = form;
     }
   } else if (aksi === 'hapus') {
     // Backend menolak menghapus pelanggan yang punya riwayat dengan pesan yang sudah ramah pembaca, jadi diteruskan apa adanya.
@@ -48,7 +54,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-if (!galat) {
+if (!galat && !galatTambah) {
   sukses = pesanDari(Astro.url, {
     tambah: 'Pelanggan tersimpan.',
     hapus: 'Pelanggan dihapus.',
@@ -56,6 +62,17 @@ if (!galat) {
 }
 
 const params = Astro.url.searchParams;
+
+const bukaTambah = galatTambah !== null || params.get('tambah') === '1';
+const isiTambah = (kolom: string): string => String(isianTambah?.get(kolom) ?? '');
+/** Tautan buka/tutup form tambah tanpa JS; saringan daftar tetap terbawa, pesan sukses lama dibuang. */
+function tautanTambah(buka: boolean): string {
+  const u = new URL(Astro.url);
+  u.searchParams.delete('pesan');
+  if (buka) u.searchParams.set('tambah', '1');
+  else u.searchParams.delete('tambah');
+  return u.pathname + u.search;
+}
 const cari = params.get('cari')?.trim() ?? '';
 const SARINGAN = ['belanja', 'walk_in', 'marketplace'];
 const saring = SARINGAN.includes(params.get('saring') ?? '') ? params.get('saring')! : '';
@@ -102,6 +119,50 @@ const ASAL: Record<string, string> = {
   <Galat pesan={galat} class="mb-4" />
   {sukses && <p class="sukses mb-4">{sukses}</p>}
 
+  <div class="mb-5 flex flex-wrap items-center justify-end gap-3">
+    <a class="tombol-utama" href={tautanTambah(true)} data-buka-tambah>+ Tambah Pelanggan</a>
+  </div>
+
+  {/* Dengan JS dibuka sebagai pop up lewat showModal(); tanpa JS tombol di atas memuat `?tambah=1` dan dialog dirender `open` sebagai kartu biasa. */}
+  <dialog class="dialog-borang" open={bukaTambah} aria-labelledby="j-tambah-pelanggan" data-dialog-tambah>
+    <h2 id="j-tambah-pelanggan" class="mb-4 font-semibold">Tambah Pelanggan</h2>
+    <Galat pesan={galatTambah} class="mb-4" />
+
+    <form method="POST" class="grid gap-4 sm:grid-cols-2">
+      <input type="hidden" name="aksi" value="tambah" />
+
+      <div>
+        <label class="label" for="name">Nama</label>
+        <input class="kolom" id="name" name="name" required maxlength="150" value={isiTambah('name')} />
+      </div>
+
+      <div>
+        <label class="label" for="phone">Telepon</label>
+        <input class="kolom" id="phone" name="phone" type="tel" maxlength="30" value={isiTambah('phone')} />
+      </div>
+
+      <div class="sm:col-span-2">
+        <label class="label" for="address">Alamat Antar</label>
+        <input class="kolom" id="address" name="address" maxlength="500" value={isiTambah('address')} />
+      </div>
+
+      <div>
+        <label class="label" for="city">Kabupaten/Kota</label>
+        <input class="kolom" id="city" name="city" maxlength="100" value={isiTambah('city')} />
+      </div>
+
+      <div>
+        <label class="label" for="district">Kecamatan</label>
+        <input class="kolom" id="district" name="district" maxlength="100" value={isiTambah('district')} />
+      </div>
+
+      <div class="flex justify-end gap-2 sm:col-span-2">
+        <a class="tombol-halus" href={tautanTambah(false)} data-tutup-tambah>Batal</a>
+        <button class="tombol-utama" type="submit">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="mb-5 grid gap-4 sm:grid-cols-3" id="ringkasan-pelanggan" data-daftar>
     <div class="kartu-angka">
       <span class="kartu-angka-label">Pelanggan Tercatat</span>
@@ -117,43 +178,6 @@ const ASAL: Record<string, string> = {
     </div>
   </div>
 
-  {/* Form tambah dilipat dalam `<details>` karena yang dibuka orang di sini hampir selalu daftarnya; berfungsi tanpa JS. */}
-  <details class="kartu mb-5">
-    <summary class="cursor-pointer py-3 text-sm font-semibold">+ Tambah Pelanggan</summary>
-
-    <form method="POST" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_1fr_10rem_10rem_8rem]">
-      <input type="hidden" name="aksi" value="tambah" />
-
-      <div>
-        <label class="label" for="name">Nama</label>
-        <input class="kolom" id="name" name="name" required maxlength="150" />
-      </div>
-
-      <div>
-        <label class="label" for="phone">Telepon</label>
-        <input class="kolom" id="phone" name="phone" type="tel" maxlength="30" />
-      </div>
-
-      <div>
-        <label class="label" for="address">Alamat Antar</label>
-        <input class="kolom" id="address" name="address" maxlength="500" />
-      </div>
-
-      <div>
-        <label class="label" for="city">Kabupaten/Kota</label>
-        <input class="kolom" id="city" name="city" maxlength="100" />
-      </div>
-
-      <div>
-        <label class="label" for="district">Kecamatan</label>
-        <input class="kolom" id="district" name="district" maxlength="100" />
-      </div>
-
-      <div class="flex items-start">
-        <button class="tombol-utama mt-6" type="submit">Simpan</button>
-      </div>
-    </form>
-  </details>
 
   {/* Saringan dikirim sebagai GET agar keadaan daftar ada di URL (bisa di-bookmark, dibagikan, tombol kembali bekerja). */}
   <form method="GET" class="kartu mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_7rem_7rem]">
@@ -297,4 +321,37 @@ const ASAL: Record<string, string> = {
     <Paginasi halaman={daftar.page} {halamanTerakhir} tautan={tautanHalaman} />
   </div>
   </div>
+
+  <script>
+    // Tombol dan Batal tetap tautan biasa tanpa JS; dengan JS form tambah jadi pop up tanpa memuat ulang halaman.
+    const dialog = document.querySelector<HTMLDialogElement>('[data-dialog-tambah]');
+    if (dialog) {
+      const buka = () => {
+        if (dialog.open) dialog.close();
+        dialog.showModal();
+      };
+      // Dirender `open` (galat simpan atau `?tambah=1`) berarti tampil sebagai kartu; dibuka ulang supaya jadi pop up.
+      if (dialog.open) buka();
+      document.querySelector('[data-buka-tambah]')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        buka();
+      });
+      dialog.querySelector('[data-tutup-tambah]')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        dialog.close();
+      });
+      dialog.addEventListener('click', (e) => {
+        const r = dialog.getBoundingClientRect();
+        const luar = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        if (luar && e.target === dialog) dialog.close();
+      });
+      dialog.addEventListener('close', () => {
+        const u = new URL(location.href);
+        if (u.searchParams.has('tambah')) {
+          u.searchParams.delete('tambah');
+          history.replaceState(null, '', u.pathname + u.search);
+        }
+      });
+    }
+  </script>
 </AppShell>
