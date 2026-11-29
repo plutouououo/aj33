@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE products SET parent_id = $1, updated_at = now()\n        WHERE id = $2 AND id <> $1 AND parent_id IS NULL\n          AND NOT EXISTS(SELECT 1 FROM products v WHERE v.parent_id = $2)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3dc4f23c995b98ba88ac0531aeae7ebba9eb1c103987acc69dbba06d808611ff"
+}

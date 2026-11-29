@@ -334,12 +334,18 @@ owner → owner ACC di WhatsApp (di luar aplikasi) dan menekan "Selesaikan" di
 - **Barang dicocokkan lewat SKU** (`products.sku`, tanpa membedakan huruf
   besar-kecil, produk aktif). SKU produk tanpa varian dipakai langsung. SKU
   induk bervarian memilih satu varian anaknya dari teks kolom Variasi label
-  (`orders::service::pilih_varian`): teks diurai jadi ukuran (kg atau gr) dan
+  (`orders::service::pilih_varian`). Teks itu lebih dulu dicocokkan ke
+  `seo_name` varian aktif lewat `catalog::variasi::kunci_variasi`: huruf
+  dikecilkan, token angka dan huruf dipisah, koma atau titik di antara dua
+  digit menjadi titik desimal, karakter lain menjadi pemisah, lalu `1.0`
+  menjadi `1`, `0,80` menjadi `0.8`, dan token digabung satu spasi (`0,8 kg
+  afco` sama dengan `0.8 KG AFCO`, tetapi `SP 08` tidak sama dengan `SP 8`).
+  Bila tak ada nama SEO yang cocok, teks diurai jadi ukuran (kg atau gr) dan
   kata sisa (merek, grade), lalu dicocokkan ke `variant_size` dan
-  `brand_name`/`variant_grade` varian aktif. Hanya satu kecocokan yang
-  diterima; variasi kosong, tak dikenal, atau kembar menolak label dengan
-  daftar varian yang ada, tak pernah menebak karena salah pilih memotong stok
-  barang lain. Nama yang tampil adalah nama di
+  `brand_name`/`variant_grade` varian aktif. Lebih dari satu kecocokan di
+  tahap mana pun dianggap gagal: variasi kosong, tak dikenal, atau kembar
+  menolak label dengan daftar varian yang ada, tak pernah menebak karena salah
+  pilih memotong stok barang lain. Nama yang tampil adalah nama di
   app; nama Shopee hanya disimpan di `item_name_snapshot`. Label dengan SKU
   kosong atau tak dikenal ditolak per label, label lain tetap tercatat.
   Nomor pesanan yang sudah ada dijawab "sudah ada", jadi unggah ulang aman.
@@ -369,6 +375,45 @@ owner → owner ACC di WhatsApp (di luar aplikasi) dan menekan "Selesaikan" di
   ditambahkan ke Layar Utama (iOS 16.4+).
 - **Pelanggan** punya `city` (kabupaten/kota) dan `district` (kecamatan),
   terisi otomatis dari label dan bisa disunting di halaman pelanggan.
+
+### Produk induk Shopee (tanpa migrasi)
+
+Listing bervarian di Shopee dipetakan ke satu produk induk (`parent_id IS
+NULL` dan punya varian) yang tidak menyimpan stok sendiri; stok, harga, dan
+batch ada di tiap varian. Nama SEO varian adalah teks variasi Shopee-nya
+(mis. `0,8 kg afco`) dan harus sama dengan nama variasi di listing induk,
+dibandingkan setelah dinormalkan seperti pada pencocokan label. Aturannya ada
+di `catalog::service`, dengan satu kalimat per aturan:
+
+- **R1** `POST /products/induk` membuat induk baru bersama varian-variannya
+  dalam satu transaksi: nama wajib, SKU dinormalkan dan harus unik, 1–50
+  varian per simpan, dan bila satu varian gagal semuanya dibatalkan sehingga
+  induk tanpa anak tak pernah tersimpan.
+- **R2** Produk lama hanya bisa menjadi induk, lewat `POST /products/{id}/variants`
+  maupun `POST /products` dengan `parent_id`, saat stoknya 0 dan tak ada tugas
+  packing yang belum `handed_over`, tak ada pesanan marketplace `new` atau
+  `processing` yang memuat produknya, dan tak ada listing marketplace yang
+  terhubung; riwayat penjualan tidak menghalangi.
+- **R3** Calon varian harus ada, bukan induk, dan belum menjadi varian induk
+  lain (lepas dulu dari induk itu sebelum ditautkan ke induk lain), punya nama
+  SEO yang tidak kosong, dan kunci nama SEO-nya tidak sama dengan varian lain
+  di induk yang sama maupun calon lain dalam permintaan yang sama; stok dan
+  status aktif calon tidak menghalangi.
+- **R4** Varian hanya bisa dilepas dari induknya sendiri, dan varian terakhir
+  tak boleh dilepas; untuk membubarkan induk, hapus induknya.
+- **R5** Induk yang masih punya varian hanya bisa dihapus dengan
+  `lepas_varian=true`, yang melepas semua varian menjadi produk biasa dan
+  menghapus induknya dalam satu transaksi, sedangkan varian terakhir suatu
+  induk tak boleh dihapus.
+- **R6** SKU induk boleh diubah lewat PATCH walaupun punya varian, tetap
+  dinormalkan dan harus unik, dan karena pesanan Shopee dicocokkan lewat SKU,
+  perubahannya harus diganti juga di Shopee Seller Centre.
+- **R7** Nama SEO varian tak boleh dikosongkan atau dibuat bentrok dengan
+  saudaranya saat PATCH (400 dan 409), dan wajib diisi serta tak boleh bentrok
+  saat varian dibuat lewat `POST /products` dengan `parent_id`; bila kuncinya
+  sama dengan sebelumnya, perubahan tidak diperiksa ulang.
+- **R8** Stok induk tak bisa dikoreksi lewat `POST /products/{id}/stock-adjustments`
+  (ditolak 400) karena stok hanya ada di varian.
 
 ### Unggah label dari Shortcut iPhone (migrasi 0029)
 

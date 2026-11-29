@@ -252,6 +252,14 @@ fn urai_variasi(teks: &str) -> VariasiUrai {
 }
 
 fn nama_varian(v: &VarianLabel) -> String {
+    if let Some(seo) = v
+        .seo_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return format!("\"{seo}\"");
+    }
     let ukuran = v
         .variant_size
         .map(|u| format!("{} kg", u.normalize()))
@@ -290,6 +298,25 @@ fn pilih_varian(sku: &str, variasi: Option<&str>, varian: &[VarianLabel]) -> Res
             daftar_varian(varian)
         )
     };
+
+    // Nama SEO varian adalah teks variasi Shopee, jadi dicocokkan lebih dulu sebelum menebak dari ukuran dan merek.
+    let kunci = crate::catalog::variasi::kunci_variasi(variasi);
+    if !kunci.is_empty() {
+        let seo_cocok: Vec<&VarianLabel> = varian
+            .iter()
+            .filter(|v| {
+                v.is_active
+                    && v.seo_name
+                        .as_deref()
+                        .is_some_and(|s| crate::catalog::variasi::kunci_variasi(s) == kunci)
+            })
+            .collect();
+        match seo_cocok.as_slice() {
+            [satu] => return Ok(satu.id),
+            [] => {}
+            _ => return Err(gagal("cocok dengan lebih dari satu varian")),
+        }
+    }
 
     let urai = urai_variasi(variasi);
     if urai.ukuran_ganda {
@@ -481,6 +508,7 @@ mod tests {
             variant_grade: grade.map(Into::into),
             variant_size: Some(Decimal::from_str(kg).unwrap()),
             is_active: true,
+            seo_name: None,
         }
     }
 
@@ -559,6 +587,43 @@ mod tests {
         assert!(pilih_varian("AYU", Some("0,6 kg afco karton"), &v).is_err());
     }
 
+    fn varian_seo(seo: &str, kg: &str) -> VarianLabel {
+        VarianLabel {
+            seo_name: Some(seo.into()),
+            ..varian("AFCO", None, kg)
+        }
+    }
+
+    #[test]
+    fn nama_seo_dicocokkan_walau_ukuran_tak_cocok() {
+        let v = vec![varian_seo("0,8 kg afco", "2"), varian_seo("1 kg afco", "3")];
+        assert_eq!(pilih_varian("AYU", Some("0.8 KG AFCO"), &v), Ok(v[0].id));
+    }
+
+    #[test]
+    fn dua_nama_seo_sama_setelah_normalisasi_gagal() {
+        let v = vec![
+            varian_seo("0,8 kg afco", "0.8"),
+            varian_seo("0.8 KG AFCO", "0.9"),
+        ];
+        let pesan = pilih_varian("AYU", Some("0,8 kg afco"), &v).unwrap_err();
+        assert!(pesan.contains("lebih dari satu"));
+    }
+
+    #[test]
+    fn tanpa_nama_seo_cocok_jatuh_ke_pencocokan_lama() {
+        let mut v = contoh_varian();
+        v.push(varian_seo("1,5 kg afco", "1.5"));
+        assert_eq!(pilih_varian("AYU", Some("0,7 kg afco"), &v), Ok(v[1].id));
+    }
+
+    #[test]
+    fn pesan_galat_memuat_nama_seo_dalam_kutip() {
+        let v = vec![varian_seo("0,8 kg afco", "0.8")];
+        let pesan = pilih_varian("AYU", Some("9 kg zzz"), &v).unwrap_err();
+        assert!(pesan.contains("\"0,8 kg afco\""));
+    }
+
     #[test]
     fn induk_tanpa_varian_aktif_gagal() {
         let pesan = pilih_varian("AYU", Some("0,6 kg afco"), &[]).unwrap_err();
@@ -573,6 +638,7 @@ mod tests {
             variant_grade: Some("Super Besar".into()),
             variant_size: None,
             is_active: true,
+            seo_name: None,
         }];
 
         assert_eq!(

@@ -1,7 +1,8 @@
 //! Logika buat/sunting produk dipakai bersama handler HTTP dan commit impor massal, agar impor memakai aturan SAMA (SKU, validasi harga/kategori, batch awal via ledger), bukan INSERT langsung.
 
-use super::repo::{self, NewBatch, NewProduct, Product};
+use super::repo::{self, NewBatch, NewProduct, Product, ProdukTerkunci, SaudaraVarian};
 use super::sku;
+use super::variasi::kunci_variasi;
 use crate::error::{AppError, AppResult};
 use crate::stock::{self, StockLine, StockReason};
 use crate::AppState;
@@ -67,16 +68,6 @@ pub(crate) async fn create_product(
         return Err(AppError::bad_request("Stok awal tidak boleh negatif."));
     }
 
-    // Varian menempel pada induk yang harus ada dan bukan varian, karena katalog bertingkat tak masuk akal di kasir maupun marketplace.
-    if let Some(parent_id) = input.parent_id {
-        let induk = ambil_produk(state, parent_id).await?;
-        if induk.parent_id.is_some() {
-            return Err(AppError::bad_request(
-                "Varian tidak bisa punya varian lagi.",
-            ));
-        }
-    }
-
     if let Some(category_id) = input.category_id {
         if !repo::category_ada(&state.pool, category_id).await? {
             return Err(AppError::bad_request("Kategori tidak ditemukan."));
@@ -102,11 +93,39 @@ pub(crate) async fn create_product(
     // Produk, batch pertama, dan baris ledger satu transaksi: produk tanpa stok awal akan tampil habis padahal barangnya ada.
     let mut tx = state.pool.begin().await?;
 
+    let seo_name = bersihkan(input.seo_name);
+
+    // Varian menempel pada induk yang bukan varian (katalog bertingkat tak masuk akal di kasir maupun marketplace), dikunci di tx yang sama dengan penyisipan agar tautan tak balapan.
+    if let Some(parent_id) = input.parent_id {
+        let induk = kunci_produk_tunggal(&mut tx, parent_id).await?;
+        if induk.parent_id.is_some() {
+            return Err(AppError::bad_request(
+                "Varian tidak bisa punya varian lagi.",
+            ));
+        }
+        if induk.jumlah_varian == 0 {
+            periksa_jadi_induk(&induk)?;
+            if let Some(penahan) = repo::penahan_jadi_induk(&mut *tx, parent_id).await? {
+                return Err(penahan_induk_galat(&induk.name, penahan));
+            }
+        }
+        let saudara = repo::varian_saudara(&mut *tx, parent_id).await?;
+        let calon = ProdukTerkunci {
+            id: Uuid::nil(),
+            name: name.to_string(),
+            seo_name: seo_name.clone(),
+            parent_id: Some(parent_id),
+            stock_qty: 0,
+            jumlah_varian: 0,
+        };
+        periksa_teks_variasi(&[&calon], &saudara)?;
+    }
+
     let id = repo::insert_product(
         &mut tx,
         &NewProduct {
             name: name.to_string(),
-            seo_name: bersihkan(input.seo_name),
+            seo_name,
             sku: Some(sku),
             brand_name,
             product_type,
@@ -184,7 +203,338 @@ pub(crate) async fn update_product(
         }
     }
 
+    // Nama SEO varian adalah teks variasi Shopee, jadi hanya dicek bila kuncinya benar-benar berubah agar data lama yang bentrok tak memblokir sunting lain.
+    if let (Some(induk_id), Some(seo_baru)) = (sekarang.parent_id, patch.seo_name.as_ref()) {
+        let seo_baru = seo_baru.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let kunci_baru = kunci_variasi(seo_baru.unwrap_or(""));
+        let kunci_lama = kunci_variasi(sekarang.seo_name.as_deref().unwrap_or(""));
+        if kunci_baru != kunci_lama {
+            if kunci_baru.is_empty() {
+                return Err(AppError::bad_request(
+                    "Nama SEO varian tidak boleh dikosongkan karena dipakai sebagai teks variasi Shopee.",
+                ));
+            }
+            let saudara: Vec<SaudaraVarian> = repo::varian_saudara(&state.pool, induk_id)
+                .await?
+                .into_iter()
+                .filter(|s| s.id != id)
+                .collect();
+            let calon = ProdukTerkunci {
+                id,
+                name: patch.name.clone().unwrap_or(sekarang.name.clone()),
+                seo_name: seo_baru.map(str::to_string),
+                parent_id: Some(induk_id),
+                stock_qty: sekarang.stock_qty,
+                jumlah_varian: 0,
+            };
+            periksa_teks_variasi(&[&calon], &saudara)?;
+        }
+    }
+
     repo::update_product(&state.pool, id, &patch).await
+}
+
+pub struct BuatIndukInput {
+    pub name: String,
+    pub seo_name: Option<String>,
+    pub category_id: Option<Uuid>,
+    pub product_type: Option<String>,
+    pub sku: String,
+    pub variant_ids: Vec<Uuid>,
+}
+
+pub(crate) const VARIAN_MAKS_SEKALI: usize = 50;
+
+/// Membuat induk Shopee kosong lalu menautkan varian, satu transaksi: induk tanpa anak tak pernah tersimpan.
+pub(crate) async fn buat_induk(
+    state: &AppState,
+    created_by: Uuid,
+    input: BuatIndukInput,
+) -> AppResult<Uuid> {
+    let name = input.name.trim();
+    if name.is_empty() {
+        return Err(AppError::bad_request("Nama produk induk wajib diisi."));
+    }
+    let sku = sku::normalkan(&input.sku).map_err(|err| AppError::bad_request(err.to_string()))?;
+    if repo::sku_dipakai(&state.pool, &sku, None).await? {
+        return Err(AppError::conflict(format!(
+            "SKU \"{sku}\" sudah dipakai produk lain. Bila SKU ini milik produk yang ingin dijadikan induk, buka produk itu lalu tautkan variannya di sana."
+        )));
+    }
+    let variant_ids = rapikan_variant_ids(input.variant_ids)?;
+    if let Some(category_id) = input.category_id {
+        if !repo::category_ada(&state.pool, category_id).await? {
+            return Err(AppError::bad_request("Kategori tidak ditemukan."));
+        }
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let id = repo::insert_product(
+        &mut tx,
+        &NewProduct {
+            name: name.to_string(),
+            seo_name: bersihkan(input.seo_name),
+            sku: Some(sku),
+            brand_name: None,
+            product_type: bersihkan(input.product_type),
+            variant_grade: None,
+            variant_size: None,
+            parent_id: None,
+            category_id: input.category_id,
+            price: Decimal::ZERO,
+            price_wholesale: None,
+            price_shopee: None,
+            price_tiktok: None,
+            price_shopee_wholesale: None,
+            price_tiktok_wholesale: None,
+            wholesale_threshold_qty: None,
+            wholesale_threshold_qty_shopee: None,
+            wholesale_threshold_qty_tiktok: None,
+            cost_price: None,
+            is_active: true,
+            low_stock_threshold: 5,
+            image_url: None,
+            created_by,
+        },
+    )
+    .await?;
+
+    let terkunci = repo::kunci_produk(&mut tx, &variant_ids).await?;
+    let calon = urutkan_calon(&variant_ids, &terkunci)?;
+    for c in &calon {
+        periksa_calon(id, c)?;
+    }
+    periksa_teks_variasi(&calon, &[])?;
+    for c in &calon {
+        pasang(&mut tx, id, c).await?;
+    }
+
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// Menautkan produk yang ada sebagai varian; produk tanpa varian menjadi induk lewat sini (R2).
+pub(crate) async fn tautkan_varian(
+    state: &AppState,
+    parent_id: Uuid,
+    variant_ids: Vec<Uuid>,
+) -> AppResult<()> {
+    let variant_ids = rapikan_variant_ids(variant_ids)?;
+    if variant_ids.contains(&parent_id) {
+        return Err(AppError::bad_request(
+            "Produk tidak bisa menjadi varian dirinya sendiri.",
+        ));
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let mut semua = variant_ids.clone();
+    semua.push(parent_id);
+    let terkunci = repo::kunci_produk(&mut tx, &semua).await?;
+
+    let induk = terkunci
+        .iter()
+        .find(|p| p.id == parent_id)
+        .ok_or_else(|| AppError::not_found("Produk tidak ditemukan."))?
+        .clone();
+    let calon_terkunci: Vec<ProdukTerkunci> =
+        terkunci.into_iter().filter(|p| p.id != parent_id).collect();
+    let calon = urutkan_calon(&variant_ids, &calon_terkunci)?;
+
+    if induk.jumlah_varian == 0 {
+        periksa_jadi_induk(&induk)?;
+        if let Some(penahan) = repo::penahan_jadi_induk(&mut *tx, parent_id).await? {
+            return Err(penahan_induk_galat(&induk.name, penahan));
+        }
+    }
+
+    for c in &calon {
+        periksa_calon(parent_id, c)?;
+    }
+    let saudara = repo::varian_saudara(&mut *tx, parent_id).await?;
+    periksa_teks_variasi(&calon, &saudara)?;
+    for c in &calon {
+        pasang(&mut tx, parent_id, c).await?;
+    }
+
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Melepas satu varian dari induknya; varian terakhir tak boleh dilepas karena induk tanpa anak tak punya arti.
+pub(crate) async fn lepas_varian(
+    state: &AppState,
+    parent_id: Uuid,
+    variant_id: Uuid,
+) -> AppResult<()> {
+    let mut tx = state.pool.begin().await?;
+    let terkunci = repo::kunci_produk(&mut tx, &[parent_id, variant_id]).await?;
+
+    let induk = terkunci
+        .iter()
+        .find(|p| p.id == parent_id)
+        .ok_or_else(|| AppError::not_found("Produk tidak ditemukan."))?;
+    let anak_sah = terkunci
+        .iter()
+        .any(|p| p.id == variant_id && p.parent_id == Some(parent_id));
+    if variant_id == parent_id || !anak_sah {
+        return Err(AppError::not_found(
+            "Varian tidak ditemukan pada produk ini.",
+        ));
+    }
+    if induk.jumlah_varian <= 1 {
+        return Err(AppError::conflict(format!(
+            "\"{}\" adalah varian terakhir dan tidak bisa dilepas. Hapus produk induknya bila ingin membubarkan.",
+            terkunci
+                .iter()
+                .find(|p| p.id == variant_id)
+                .map_or("", |p| p.name.as_str())
+        )));
+    }
+
+    if !repo::lepas_induk(&mut tx, parent_id, variant_id).await? {
+        return Err(AppError::not_found(
+            "Varian tidak ditemukan pada produk ini.",
+        ));
+    }
+
+    tx.commit().await?;
+    Ok(())
+}
+
+fn rapikan_variant_ids(ids: Vec<Uuid>) -> AppResult<Vec<Uuid>> {
+    let mut terlihat = std::collections::HashSet::new();
+    let unik: Vec<Uuid> = ids.into_iter().filter(|id| terlihat.insert(*id)).collect();
+    if unik.is_empty() {
+        return Err(AppError::bad_request(
+            "Pilih minimal satu produk sebagai varian.",
+        ));
+    }
+    if unik.len() > VARIAN_MAKS_SEKALI {
+        return Err(AppError::bad_request(
+            "Paling banyak 50 varian sekali simpan.",
+        ));
+    }
+    Ok(unik)
+}
+
+/// Menyusun calon sesuai urutan permintaan agar pesan galat menyebut produk pertama yang bermasalah.
+fn urutkan_calon<'a>(
+    urutan: &[Uuid],
+    terkunci: &'a [ProdukTerkunci],
+) -> AppResult<Vec<&'a ProdukTerkunci>> {
+    urutan
+        .iter()
+        .map(|id| {
+            terkunci.iter().find(|p| p.id == *id).ok_or_else(|| {
+                AppError::bad_request(
+                    "Sebagian produk yang dipilih sebagai varian tidak ditemukan.",
+                )
+            })
+        })
+        .collect()
+}
+
+async fn kunci_produk_tunggal(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: Uuid,
+) -> AppResult<ProdukTerkunci> {
+    repo::kunci_produk(tx, &[id])
+        .await?
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::not_found("Produk tidak ditemukan."))
+}
+
+async fn pasang(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    parent_id: Uuid,
+    calon: &ProdukTerkunci,
+) -> AppResult<()> {
+    if !repo::pasang_induk(tx, parent_id, calon.id).await? {
+        return Err(AppError::conflict(format!(
+            "\"{}\" berubah saat disimpan. Muat ulang halaman lalu coba lagi.",
+            calon.name
+        )));
+    }
+    Ok(())
+}
+
+fn penahan_induk_galat(nama: &str, penahan: &str) -> AppError {
+    AppError::conflict(format!(
+        "\"{nama}\" tidak bisa dijadikan induk karena {penahan}."
+    ))
+}
+
+/// Aturan R3 tanpa teks variasi: calon harus produk biasa yang belum terikat induk mana pun.
+fn periksa_calon(induk_id: Uuid, calon: &ProdukTerkunci) -> AppResult<()> {
+    let n = &calon.name;
+    if calon.id == induk_id {
+        return Err(AppError::bad_request(
+            "Produk tidak bisa menjadi varian dirinya sendiri.",
+        ));
+    }
+    if calon.jumlah_varian > 0 {
+        return Err(AppError::conflict(format!(
+            "\"{n}\" adalah produk induk (punya varian), jadi tidak bisa dijadikan varian."
+        )));
+    }
+    match calon.parent_id {
+        Some(p) if p == induk_id => Err(AppError::conflict(format!(
+            "\"{n}\" sudah menjadi varian produk ini."
+        ))),
+        Some(_) => Err(AppError::conflict(format!(
+            "\"{n}\" sudah menjadi varian produk lain. Lepas dulu dari induknya sebelum ditautkan ke sini."
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Teks variasi Shopee tiap varian harus berbeda setelah dirapikan, karena label dicocokkan lewat kunci itu.
+fn periksa_teks_variasi(calon: &[&ProdukTerkunci], saudara: &[SaudaraVarian]) -> AppResult<()> {
+    let mut terpakai: Vec<(String, &str, &str)> = saudara
+        .iter()
+        .filter_map(|s| {
+            let seo = s.seo_name.as_deref()?;
+            let kunci = kunci_variasi(seo);
+            (!kunci.is_empty()).then_some((kunci, seo, s.name.as_str()))
+        })
+        .collect();
+
+    for c in calon {
+        let seo = c.seo_name.as_deref().unwrap_or("");
+        let kunci = kunci_variasi(seo);
+        if kunci.is_empty() {
+            return Err(AppError::bad_request(format!(
+                "\"{}\" belum punya nama SEO. Isi nama SEO-nya persis seperti teks variasi di Shopee (mis. \"0,8 kg afco\") sebelum dijadikan varian.",
+                c.name
+            )));
+        }
+        if let Some((_, seo_b, nama_b)) = terpakai.iter().find(|(k, _, _)| *k == kunci) {
+            return Err(AppError::conflict(format!(
+                "Nama SEO \"{seo}\" ({}) sama dengan \"{seo_b}\" ({nama_b}) setelah dirapikan. Teks variasi Shopee tiap varian harus berbeda.",
+                c.name
+            )));
+        }
+        terpakai.push((kunci, seo, c.name.as_str()));
+    }
+    Ok(())
+}
+
+/// Produk hanya bisa menjadi induk bila bukan varian dan stoknya nol, karena stok induk tak dipakai lagi.
+fn periksa_jadi_induk(induk: &ProdukTerkunci) -> AppResult<()> {
+    if induk.parent_id.is_some() {
+        return Err(AppError::bad_request(format!(
+            "\"{}\" adalah varian dari produk lain, jadi tidak bisa menjadi induk.",
+            induk.name
+        )));
+    }
+    if induk.stock_qty != 0 {
+        return Err(AppError::conflict(format!(
+            "\"{}\" masih punya stok {}. Produk hanya bisa dijadikan induk saat stoknya 0 — habiskan, koreksi, atau batalkan batch-nya dulu.",
+            induk.name, induk.stock_qty
+        )));
+    }
+    Ok(())
 }
 
 pub(crate) async fn ambil_produk(state: &AppState, id: Uuid) -> AppResult<Product> {
@@ -281,7 +631,7 @@ pub(crate) async fn rakit_sku(
     Ok(kode)
 }
 
-/// SKU hasil koreksi manual selama produk masih boleh dikoreksi (`repo::penahan_ubah_sku`); SKU kosong dikecualikan agar produk lama bisa diberi SKU.
+/// SKU hasil koreksi manual selama tak ada listing marketplace (`repo::penahan_ubah_sku`); induk boleh dikoreksi agar bisa disamakan dengan SKU Induk Shopee, dan SKU kosong dikecualikan agar produk lama bisa diberi SKU.
 pub(crate) async fn koreksi_sku(
     state: &AppState,
     sekarang: &Product,
@@ -331,4 +681,126 @@ pub(crate) fn bersihkan(nilai: Option<String>) -> Option<String> {
     nilai
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn produk(nama: &str, seo: Option<&str>) -> ProdukTerkunci {
+        ProdukTerkunci {
+            id: Uuid::new_v4(),
+            name: nama.to_string(),
+            seo_name: seo.map(str::to_string),
+            parent_id: None,
+            stock_qty: 0,
+            jumlah_varian: 0,
+        }
+    }
+
+    fn saudara(nama: &str, seo: Option<&str>) -> SaudaraVarian {
+        SaudaraVarian {
+            id: Uuid::new_v4(),
+            name: nama.to_string(),
+            seo_name: seo.map(str::to_string),
+        }
+    }
+
+    fn pesan(hasil: AppResult<()>) -> String {
+        format!("{:?}", hasil.expect_err("harus ditolak"))
+    }
+
+    #[test]
+    fn calon_diri_sendiri_ditolak() {
+        let c = produk("A", Some("1 kg"));
+        assert!(pesan(periksa_calon(c.id, &c)).contains("dirinya sendiri"));
+    }
+
+    #[test]
+    fn calon_induk_ditolak() {
+        let mut c = produk("A", Some("1 kg"));
+        c.jumlah_varian = 2;
+        assert!(pesan(periksa_calon(Uuid::new_v4(), &c)).contains("produk induk"));
+    }
+
+    #[test]
+    fn calon_sudah_di_induk_ini_ditolak() {
+        let induk = Uuid::new_v4();
+        let mut c = produk("A", Some("1 kg"));
+        c.parent_id = Some(induk);
+        assert!(pesan(periksa_calon(induk, &c)).contains("sudah menjadi varian produk ini"));
+    }
+
+    #[test]
+    fn calon_milik_induk_lain_ditolak() {
+        let mut c = produk("A", Some("1 kg"));
+        c.parent_id = Some(Uuid::new_v4());
+        assert!(pesan(periksa_calon(Uuid::new_v4(), &c)).contains("produk lain"));
+    }
+
+    #[test]
+    fn calon_biasa_lolos() {
+        let c = produk("A", Some("1 kg"));
+        assert!(periksa_calon(Uuid::new_v4(), &c).is_ok());
+    }
+
+    #[test]
+    fn teks_variasi_kosong_ditolak() {
+        let a = produk("A", None);
+        let b = produk("B", Some(" -, "));
+        assert!(pesan(periksa_teks_variasi(&[&a], &[])).contains("belum punya nama SEO"));
+        assert!(pesan(periksa_teks_variasi(&[&b], &[])).contains("belum punya nama SEO"));
+    }
+
+    #[test]
+    fn teks_variasi_bentrok_saudara_ditolak() {
+        let a = produk("A", Some("0,8 kg afco"));
+        let s = [saudara("S", Some("0.8 KG AFCO"))];
+        let galat = pesan(periksa_teks_variasi(&[&a], &s));
+        assert!(galat.contains("setelah dirapikan"));
+    }
+
+    #[test]
+    fn teks_variasi_bentrok_antar_calon_ditolak() {
+        let a = produk("A", Some("0,8 kg afco"));
+        let b = produk("B", Some("0.8 KG AFCO"));
+        let galat = pesan(periksa_teks_variasi(&[&a, &b], &[]));
+        assert!(galat.contains("(B)") && galat.contains("(A)"));
+    }
+
+    #[test]
+    fn teks_variasi_berbeda_lolos() {
+        let a = produk("A", Some("0,8 kg afco"));
+        let b = produk("B", Some("1 kg afco"));
+        let s = [saudara("S", Some("2 kg afco")), saudara("T", None)];
+        assert!(periksa_teks_variasi(&[&a, &b], &s).is_ok());
+    }
+
+    #[test]
+    fn jadi_induk_dengan_stok_ditolak() {
+        let mut p = produk("A", None);
+        p.stock_qty = 3;
+        assert!(pesan(periksa_jadi_induk(&p)).contains("stok 3"));
+    }
+
+    #[test]
+    fn jadi_induk_varian_ditolak() {
+        let mut p = produk("A", None);
+        p.parent_id = Some(Uuid::new_v4());
+        assert!(pesan(periksa_jadi_induk(&p)).contains("varian dari produk lain"));
+    }
+
+    #[test]
+    fn jadi_induk_lolos() {
+        assert!(periksa_jadi_induk(&produk("A", None)).is_ok());
+    }
+
+    #[test]
+    fn variant_ids_dedupe_urutan_dan_batas() {
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        assert_eq!(rapikan_variant_ids(vec![b, a, b]).unwrap(), vec![b, a]);
+        assert!(rapikan_variant_ids(vec![]).is_err());
+        let banyak: Vec<Uuid> = (0..=VARIAN_MAKS_SEKALI).map(|_| Uuid::new_v4()).collect();
+        assert!(rapikan_variant_ids(banyak).is_err());
+    }
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE products SET parent_id = NULL, updated_at = now() WHERE id = $2 AND parent_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7023884e384be113a80f0289343e6ea872a7a26bb69f75c14142c597c43e118d"
+}

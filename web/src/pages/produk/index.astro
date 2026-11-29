@@ -243,6 +243,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
       <div class="flex gap-2">
         <a class="tombol-halus" href={tautanEditMassal}>Edit Massal</a>
         <a class="tombol-halus" href="/produk/impor">Impor XLSX</a>
+        <a class="tombol-halus" href={`/produk/induk-baru${bawaSaringan}`}>+ Produk Induk Shopee</a>
         <a class="tombol-utama" href={`/produk/baru${bawaSaringan}`}>+ Tambah Produk</a>
       </div>
     )}
@@ -382,7 +383,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
             <span class="min-w-0 flex-1">
               <span class="block truncate font-semibold">{p.name}</span>
               <span class="block text-xs text-[var(--color-teks-lembut)]">
-                {varian.length > 0 ? `${varian.length} varian` : `${rupiah(p.price)} · stok ${p.stock_qty}`}
+                {p.variant_count > 0 ? `${p.variant_count} varian` : `${rupiah(p.price)} · stok ${p.stock_qty}`}
                 {(stok.menipis || stok.habis) && (
                   <span class="ml-1 font-semibold text-red-600">{stok.habis ? 'habis' : 'menipis'}</span>
                 )}
@@ -425,7 +426,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
       <tbody>
         {halamanIni.map((p) => {
           const varian = varianIndukPeta.get(p.id) ?? [];
-          const punyaVarian = varian.length > 0;
+          const punyaVarian = p.variant_count > 0;
           const stok = stokInduk(p, varian);
           const dekat = p.nearest_expiry !== null && DEKAT_KEDALUWARSA >= sisaHari(p.nearest_expiry);
           const atribut = [

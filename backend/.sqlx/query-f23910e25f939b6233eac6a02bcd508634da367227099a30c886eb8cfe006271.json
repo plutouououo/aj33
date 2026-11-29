@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT p.id, p.name, p.seo_name, p.parent_id, p.stock_qty,\n               (SELECT count(*) FROM products v WHERE v.parent_id = p.id) AS \"jumlah_varian!\"\n        FROM products p\n        WHERE p.id = ANY($1)\n        ORDER BY p.id\n        FOR UPDATE OF p\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "seo_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "parent_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "stock_qty",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "jumlah_varian!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "f23910e25f939b6233eac6a02bcd508634da367227099a30c886eb8cfe006271"
+}

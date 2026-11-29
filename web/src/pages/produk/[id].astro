@@ -6,7 +6,9 @@ import {
   api,
   ApiRequestError,
   type Category,
+  type PaginatedProducts,
   type PricingSettings,
+  type Product,
   type ProductDetail,
 } from '../../lib/api';
 import { kg, rupiah, waktu, sisaHari } from '../../lib/format';
@@ -30,6 +32,9 @@ const PESAN: Record<string, string> = {
   'ubah-batch': 'Catatan batch diperbarui.',
   'hapus-batch': 'Batch dibatalkan dan stoknya ditarik kembali.',
   koreksi: 'Stok dikoreksi.',
+  'induk-dibuat': 'Produk induk dibuat.',
+  tautkan: 'Varian ditautkan.',
+  lepas: 'Varian dilepas.',
 };
 
 /** Kunci sekali-pakai per form stok, dibuat saat render dan dipertahankan bila aksinya gagal supaya coba ulang tak mencatat dua kali. */
@@ -68,7 +73,7 @@ if (Astro.request.method === 'POST') {
 
   try {
     if (aksi === 'simpan') {
-      // SKU dibeku saat dibuat; backend hanya menolak mengubahnya bila punya varian atau listing (`koreksi_sku`), dan kolom hanya terkirim bila diketik berbeda.
+      // SKU boleh diubah selama tak ada listing marketplace (`koreksi_sku`), termasuk SKU induk, dan kolom hanya terkirim bila diketik berbeda.
       const skuBaru = teks(form, 'sku');
       const skuLama = teks(form, 'sku_lama');
 
@@ -84,31 +89,39 @@ if (Astro.request.method === 'POST') {
       // Foto lama dibaca sebelum PATCH dan dibuang sesudahnya, karena membuang lebih dulu membuat PATCH gagal meninggalkan produk yang menunjuk blob hilang.
       const fotoLama = teks(form, 'foto_lama');
 
+      // Induk tak menampilkan merek, grade, ukuran, harga, dan batas stok, jadi kolomnya tak boleh terkirim agar tak menimpa nilai lama dengan kosong.
+      const modeInduk = form.get('mode_induk') === '1';
+      const dasar = {
+        name: String(form.get('name') ?? '').trim(),
+        sku: skuBaru && skuBaru !== skuLama ? skuBaru : undefined,
+        seo_name: teks(form, 'seo_name'),
+        product_type: teks(form, 'product_type'),
+        category_id: teks(form, 'category_id'),
+        image_url,
+        is_active: form.get('is_active') === '1',
+      };
+
       await api(`/products/${id}`, {
         method: 'PATCH',
         token,
-        body: {
-          name: String(form.get('name') ?? '').trim(),
-          sku: skuBaru && skuBaru !== skuLama ? skuBaru : undefined,
-          seo_name: teks(form, 'seo_name'),
-          brand_name: teks(form, 'brand_name'),
-          product_type: teks(form, 'product_type'),
-          variant_grade: teks(form, 'variant_grade'),
-          variant_size: angka(form, 'variant_size'),
-          category_id: teks(form, 'category_id'),
-          price: angka(form, 'price') ?? 0,
-          price_wholesale: angka(form, 'price_wholesale'),
-          price_shopee: angka(form, 'price_shopee'),
-          price_tiktok: angka(form, 'price_tiktok'),
-          price_shopee_wholesale: angka(form, 'price_shopee_wholesale'),
-          price_tiktok_wholesale: angka(form, 'price_tiktok_wholesale'),
-          wholesale_threshold_qty: angka(form, 'wholesale_threshold_qty'),
-          wholesale_threshold_qty_shopee: angka(form, 'wholesale_threshold_qty_shopee'),
-          wholesale_threshold_qty_tiktok: angka(form, 'wholesale_threshold_qty_tiktok'),
-          low_stock_threshold: angka(form, 'low_stock_threshold') ?? 5,
-          image_url,
-          is_active: form.get('is_active') === '1',
-        },
+        body: modeInduk
+          ? dasar
+          : {
+              ...dasar,
+              brand_name: teks(form, 'brand_name'),
+              variant_grade: teks(form, 'variant_grade'),
+              variant_size: angka(form, 'variant_size'),
+              price: angka(form, 'price') ?? 0,
+              price_wholesale: angka(form, 'price_wholesale'),
+              price_shopee: angka(form, 'price_shopee'),
+              price_tiktok: angka(form, 'price_tiktok'),
+              price_shopee_wholesale: angka(form, 'price_shopee_wholesale'),
+              price_tiktok_wholesale: angka(form, 'price_tiktok_wholesale'),
+              wholesale_threshold_qty: angka(form, 'wholesale_threshold_qty'),
+              wholesale_threshold_qty_shopee: angka(form, 'wholesale_threshold_qty_shopee'),
+              wholesale_threshold_qty_tiktok: angka(form, 'wholesale_threshold_qty_tiktok'),
+              low_stock_threshold: angka(form, 'low_stock_threshold') ?? 5,
+            },
       });
 
       if (image_url !== undefined && fotoLama && fotoLama !== image_url) {
@@ -117,8 +130,25 @@ if (Astro.request.method === 'POST') {
       // Menyimpan data produk mengakhiri pekerjaan di halaman ini sehingga keluar ke daftar dengan saringan utuh; aksi lain (varian, batch, koreksi stok) tetap di sini karena biasa berurutan.
       return Astro.redirect(kembaliKeDaftar(dari, 'simpan'), 303);
     } else if (aksi === 'hapus') {
-      await api(`/products/${id}`, { method: 'DELETE', token });
+      const lepasVarian = form.get('lepas_varian') === '1';
+      await api(`/products/${id}${lepasVarian ? '?lepas_varian=true' : ''}`, {
+        method: 'DELETE',
+        token,
+      });
       return Astro.redirect(kembali, 303);
+    } else if (aksi === 'tautkan') {
+      await api(`/products/${id}/variants`, {
+        method: 'POST',
+        token,
+        body: { variant_ids: form.getAll('variant_ids').map(String) },
+      });
+      berhasil = 'tautkan';
+    } else if (aksi === 'lepas') {
+      await api(`/products/${id}/variants/${String(form.get('variant_id') ?? '')}`, {
+        method: 'DELETE',
+        token,
+      });
+      berhasil = 'lepas';
     } else if (aksi === 'varian') {
       const berkasVarian = form.get('foto');
       const fotoVarian =
@@ -208,7 +238,10 @@ if (Astro.request.method === 'POST') {
   if (berhasil) {
     const tujuan = new URL(Astro.url);
     tujuan.searchParams.set('pesan', berhasil);
-    return Astro.redirect(tujuan.pathname + tujuan.search, 303);
+    // Pencarian tautan dibuang karena sudah selesai dipakai; hasilnya basi setelah produk tertaut.
+    tujuan.searchParams.delete('cari_varian');
+    const jangkar = berhasil === 'tautkan' || berhasil === 'lepas' ? '#varian' : '';
+    return Astro.redirect(tujuan.pathname + tujuan.search + jangkar, 303);
   }
 }
 
@@ -233,6 +266,38 @@ const punyaVarian = (produk?.variant_count ?? 0) > 0;
 const induk = produk?.parent_id
   ? await api<ProductDetail>(`/products/${produk.parent_id}`, { token })
   : null;
+
+const cariVarian = (Astro.url.searchParams.get('cari_varian') ?? '').trim();
+let hasilCari: Product[] = [];
+let galatCari: string | null = null;
+if (produk && !produk.parent_id && cariVarian) {
+  try {
+    const kueri = new URLSearchParams({ search: cariVarian, include_inactive: 'true', limit: '20' });
+    const hasil = await api<PaginatedProducts>(`/products?${kueri}`, { token });
+    hasilCari = hasil.data.filter((p) => p.id !== produk!.id);
+  } catch (err) {
+    galatCari = err instanceof ApiRequestError ? err.message : 'Pencarian gagal dijalankan.';
+  }
+}
+
+/** Alasan produk belum bisa ditautkan sebagai varian; `null` berarti boleh. */
+function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: string } | null {
+  if (p.variant_count > 0) return { teks: 'Produk induk' };
+  if (p.parent_id === id) return { teks: 'Sudah menjadi varian produk ini' };
+  if (p.parent_id) {
+    return {
+      teks: 'Sudah varian produk lain — lepas dulu',
+      tautan: `/produk/${p.parent_id}`,
+      tautanTeks: 'buka induknya',
+    };
+  }
+  if (!p.seo_name?.trim()) {
+    return { teks: 'Nama SEO belum diisi', tautan: `/produk/${p.id}`, tautanTeks: 'isi nama SEO' };
+  }
+  return null;
+}
+
+const terakhir = !!induk && induk.variants.length <= 1;
 
 // Bagian yang ada di halaman ini; varian tak punya sub-varian sehingga tabnya menyesuaikan.
 const BAGIAN = [
@@ -295,6 +360,7 @@ const DEKAT_KEDALUWARSA = 30;
             >
               <input type="hidden" name="aksi" value="simpan" />
               <input type="hidden" name="foto_lama" value={produk.image_url ?? ''} />
+              {punyaVarian && <input type="hidden" name="mode_induk" value="1" />}
 
               <div class="isian">
                 <span class="label">Foto produk</span>
@@ -337,6 +403,11 @@ const DEKAT_KEDALUWARSA = 30;
               <div class="isian">
                 <label class="label" for="seo_name">Nama SEO produk</label>
                 <input class="kolom" id="seo_name" name="seo_name" value={produk.seo_name ?? ''} />
+                {produk.parent_id && (
+                  <p class="isian-bantu">
+                    Ini teks variasi Shopee: harus sama dengan nama variasi di listing induknya.
+                  </p>
+                )}
               </div>
 
               <div class="isian">
@@ -361,6 +432,7 @@ const DEKAT_KEDALUWARSA = 30;
                 />
               </div>
 
+              {!punyaVarian && (
               <div class="isian">
                 <label class="label" for="variant_grade">Grade</label>
                 <input
@@ -370,7 +442,9 @@ const DEKAT_KEDALUWARSA = 30;
                   value={produk.variant_grade ?? ''}
                 />
               </div>
+              )}
 
+              {!punyaVarian && (
               <div class="isian">
                 <label class="label" for="brand_name">Merek</label>
                 <select class="kolom" id="brand_name" name="brand_name">
@@ -386,7 +460,9 @@ const DEKAT_KEDALUWARSA = 30;
                   )}
                 </select>
               </div>
+              )}
 
+              {!punyaVarian && (
               <div class="isian isian-pendek">
                 <label class="label" for="variant_size">Ukuran (kg per pack)</label>
                 <input
@@ -400,11 +476,11 @@ const DEKAT_KEDALUWARSA = 30;
                   value={produk.variant_size ?? ''}
                   placeholder="mis. 2 atau 0,9"
                 />
-                
               </div>
+              )}
 
               <div class="isian isian-pendek">
-                <label class="label" for="sku">SKU</label>
+                <label class="label" for="sku">{punyaVarian ? 'SKU Induk' : 'SKU'}</label>
                 <input
                   class="kolom font-mono"
                   id="sku"
@@ -412,10 +488,17 @@ const DEKAT_KEDALUWARSA = 30;
                   value={produk.sku ?? ''}
                   placeholder="mis. CBSB-AFC-2KG"
                 />
+                {punyaVarian && (
+                  <p class="isian-bantu">
+                    Harus sama persis dengan SKU Induk di Shopee. Bila diubah di sini, ganti juga di
+                    Shopee Seller Centre — kalau tidak, label berikutnya gagal dicocokkan.
+                  </p>
+                )}
                 {/* Nilai lama dibawa diam-diam agar halaman tahu SKU benar-benar diketik berbeda, bukan sekadar ikut terkirim. */}
                 <input type="hidden" name="sku_lama" value={produk.sku ?? ''} />
               </div>
 
+              {!punyaVarian && (
               <div class="isian max-w-none">
                 <IsianHarga
                   pengaturan={pengaturanHarga}
@@ -432,14 +515,16 @@ const DEKAT_KEDALUWARSA = 30;
                   }}
                 />
               </div>
+              )}
 
               {punyaVarian && (
                 <p class="isian isian-bantu">
-                  Produk ini punya varian, jadi harga yang benar-benar dipakai adalah harga tiap
-                  varian di bawah.
+                  Produk ini punya varian, jadi harga, stok, merek, grade, dan ukuran yang dipakai
+                  adalah milik tiap varian di bawah.
                 </p>
               )}
 
+              {!punyaVarian && (
               <div class="isian isian-pendek">
                 <label class="label" for="low_stock_threshold">Batas stok menipis</label>
                 <input
@@ -451,7 +536,7 @@ const DEKAT_KEDALUWARSA = 30;
                   value={produk.low_stock_threshold}
                 />
               </div>
-
+              )}
 
               <label class="isian flex items-center gap-2 text-sm">
                 <input type="checkbox" name="is_active" value="1" checked={produk.is_active} />
@@ -471,6 +556,7 @@ const DEKAT_KEDALUWARSA = 30;
                     <tr>
                       <th>SKU</th>
                       <th>Nama</th>
+                      <th>Teks variasi Shopee</th>
                       <th>Grade</th>
                       <th>Ukuran</th>
                       <th class="text-right">Harga</th>
@@ -485,6 +571,13 @@ const DEKAT_KEDALUWARSA = 30;
                           {v.sku ?? '—'}
                         </td>
                         <td class="font-medium">{v.name}</td>
+                        <td>
+                          {v.seo_name?.trim() ? (
+                            v.seo_name
+                          ) : (
+                            <span class="text-red-600">— belum diisi —</span>
+                          )}
+                        </td>
                         <td>{v.variant_grade ?? '—'}</td>
                         <td>{v.variant_size === null ? '—' : kg(v.variant_size)}</td>
                         <td class="sel-angka">
@@ -498,18 +591,101 @@ const DEKAT_KEDALUWARSA = 30;
                         <td class="sel-angka">{v.stock_qty}</td>
                         <td class="text-right">
                           <a class="aksi-baris" href={`/produk/${v.id}`}>Kelola</a>
+                          {produk.variants.length > 1 ? (
+                            <form method="POST" class="inline">
+                              <input type="hidden" name="aksi" value="lepas" />
+                              <input type="hidden" name="variant_id" value={v.id} />
+                              <button class="aksi-baris" type="submit">Lepas</button>
+                            </form>
+                          ) : (
+                            <span class="block text-xs text-[var(--color-teks-lembut)]">
+                              varian terakhir
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}
                     {produk.variants.length === 0 && (
                       <tr>
-                        <td colspan="7" class="py-8 text-center text-[var(--color-teks-lembut)]">
+                        <td colspan="8" class="py-8 text-center text-[var(--color-teks-lembut)]">
                           Belum ada varian. Produk ini dijual apa adanya.
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              <div class="mb-4">
+                <h3 class="mb-2 font-semibold">Tautkan produk yang sudah ada</h3>
+                {produk.variant_count === 0 && (
+                  <p class="isian-bantu mb-2">
+                    Menautkan varian pertama menjadikan produk ini induk: hanya bisa saat stoknya 0
+                    (sekarang {produk.stock_qty}) dan tidak ada di tugas packing yang belum selesai.
+                    Harga dan stok produk ini tidak dipakai lagi.
+                  </p>
+                )}
+                <form method="GET" action="#varian" class="mb-3 flex flex-wrap items-end gap-2">
+                  {dari && <input type="hidden" name="dari" value={dari} />}
+                  <div class="min-w-48 flex-1">
+                    <label class="label" for="cari_varian">Cari produk (nama, SKU)</label>
+                    <input class="kolom" id="cari_varian" name="cari_varian" value={cariVarian} />
+                  </div>
+                  <button class="tombol-halus" type="submit">Cari</button>
+                </form>
+
+                <Galat pesan={galatCari} class="mb-3" />
+
+                {cariVarian && !galatCari && hasilCari.length === 0 && (
+                  <p class="text-sm text-[var(--color-teks-lembut)]">
+                    Tidak ada produk yang cocok dengan "{cariVarian}".
+                  </p>
+                )}
+
+                {hasilCari.length > 0 && (
+                  <ul class="flex flex-col gap-2">
+                    {hasilCari.map((p) => {
+                      const tolak = alasanTolak(p);
+                      return (
+                        <li class="kartu-rapat flex flex-wrap items-center justify-between gap-3 p-3">
+                          <div class="min-w-48 flex-1 text-sm">
+                            <p class="font-medium">{p.name}</p>
+                            <p class="text-xs text-[var(--color-teks-lembut)]">
+                              <span class="font-mono">{p.sku ?? '—'}</span> · stok {p.stock_qty}
+                            </p>
+                            <p class="text-xs text-[var(--color-teks-lembut)]">
+                              Teks variasi Shopee:{' '}
+                              {p.seo_name?.trim() ? (
+                                p.seo_name
+                              ) : (
+                                <span class="text-red-600">— belum diisi —</span>
+                              )}
+                            </p>
+                          </div>
+                          {tolak ? (
+                            <p class="max-w-xs text-right text-xs text-[var(--color-teks-lembut)]">
+                              {tolak.teks}
+                              {tolak.tautan && (
+                                <Fragment>
+                                  {' '}
+                                  (<a class="text-merah-700 underline" href={tolak.tautan}>
+                                    {tolak.tautanTeks}
+                                  </a>)
+                                </Fragment>
+                              )}
+                            </p>
+                          ) : (
+                            <form method="POST">
+                              <input type="hidden" name="aksi" value="tautkan" />
+                              <input type="hidden" name="variant_ids" value={p.id} />
+                              <button class="tombol-halus" type="submit">Tautkan</button>
+                            </form>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
 
               <details>
@@ -521,11 +697,25 @@ const DEKAT_KEDALUWARSA = 30;
                   <input type="hidden" name="brand_name" value={produk.brand_name ?? ''} />
                   <input type="hidden" name="product_type" value={produk.product_type ?? ''} />
                   <input type="hidden" name="category_id" value={produk.category_id ?? ''} />
-                  <input type="hidden" name="seo_name" value={produk.seo_name ?? ''} />
 
                   <div class="isian">
                     <label class="label" for="v_name">Nama varian</label>
                     <input class="kolom" id="v_name" name="name" value={produk.name} required />
+                  </div>
+
+                  <div class="isian">
+                    <label class="label" for="v_seo">Teks variasi Shopee (nama SEO varian)</label>
+                    <input
+                      class="kolom"
+                      id="v_seo"
+                      name="seo_name"
+                      required
+                      placeholder="mis. 0,8 kg afco"
+                    />
+                    <p class="isian-bantu">
+                      Ketik persis seperti nama variasi di listing Shopee; dipakai mencocokkan
+                      pesanan dari label pengiriman.
+                    </p>
                   </div>
 
                   <div class="isian">
@@ -827,15 +1017,31 @@ const DEKAT_KEDALUWARSA = 30;
           <section id="hapus" class="kartu sasaran-bagian" aria-labelledby="j-hapus">
             <h2 id="j-hapus" class="mb-4 font-semibold">Hapus Produk</h2>
 
-            <form method="POST" class="flex flex-wrap items-center justify-between gap-3">
-              <input type="hidden" name="aksi" value="hapus" />
-              <p class="max-w-xl text-xs text-[var(--color-teks-lembut)]">
-                Produk yang pernah terjual di kasir, masih punya stok, masih ada di tugas packing,
-                pesanan marketplace, listing, atau daftar belanja, hanya bisa dinonaktifkan. Produk
-                baru yang salah input bisa dihapus setelah batch-nya dibatalkan.
+            {terakhir ? (
+              <p class="max-w-xl text-sm text-[var(--color-teks-lembut)]">
+                Produk ini adalah varian terakhir dari "{induk?.name}" sehingga tidak bisa dihapus.
+                Hapus induknya (dengan melepas varian) atau tautkan varian lain dulu.
               </p>
-              <button class="tombol-bahaya" type="submit">Hapus produk</button>
-            </form>
+            ) : (
+              <form method="POST" class="flex flex-wrap items-center justify-between gap-3">
+                <input type="hidden" name="aksi" value="hapus" />
+                <div class="max-w-xl">
+                  <p class="text-xs text-[var(--color-teks-lembut)]">
+                    Produk yang pernah terjual di kasir, masih punya stok, masih ada di tugas
+                    packing, pesanan marketplace, listing, atau daftar belanja, hanya bisa
+                    dinonaktifkan. Produk baru yang salah input bisa dihapus setelah batch-nya
+                    dibatalkan.
+                  </p>
+                  {punyaVarian && (
+                    <label class="mt-2 flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="lepas_varian" value="1" required />
+                      Lepas semua varian (menjadi produk biasa) lalu hapus induk ini
+                    </label>
+                  )}
+                </div>
+                <button class="tombol-bahaya" type="submit">Hapus produk</button>
+              </form>
+            )}
           </section>
         </div>
 

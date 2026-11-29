@@ -592,7 +592,11 @@ pub async fn category_ada(pool: &PgPool, id: Uuid) -> AppResult<bool> {
 }
 
 /// Penahan hapus produk; `None` berarti produk belum menyentuh apa pun dan aman dibuang.
-pub async fn penahan_hapus(pool: &PgPool, id: Uuid) -> AppResult<Option<&'static str>> {
+pub async fn penahan_hapus(
+    pool: &PgPool,
+    id: Uuid,
+    abaikan_varian: bool,
+) -> AppResult<Option<&'static str>> {
     let row = sqlx::query!(
         r#"
         SELECT
@@ -609,7 +613,7 @@ pub async fn penahan_hapus(pool: &PgPool, id: Uuid) -> AppResult<Option<&'static
     .fetch_one(pool)
     .await?;
 
-    Ok(if row.varian {
+    Ok(if row.varian && !abaikan_varian {
         Some("masih punya varian")
     } else if row.tiket {
         Some("tercatat di tugas packing")
@@ -628,21 +632,102 @@ pub async fn penahan_hapus(pool: &PgPool, id: Uuid) -> AppResult<Option<&'static
     })
 }
 
-/// Penahan koreksi SKU lebih longgar dari `penahan_hapus`: hanya varian dan listing marketplace aktif yang mengunci, riwayat penjualan/tiket tidak.
+/// Penahan koreksi SKU lebih longgar dari `penahan_hapus`: hanya listing marketplace yang mengunci, riwayat penjualan/tiket dan varian tidak.
 pub async fn penahan_ubah_sku(pool: &PgPool, id: Uuid) -> AppResult<Option<&'static str>> {
     let row = sqlx::query!(
         r#"
-        SELECT
-            EXISTS(SELECT 1 FROM products WHERE parent_id = $1)          AS "varian!",
-            EXISTS(SELECT 1 FROM channel_listings WHERE product_id = $1) AS "listing!"
+        SELECT EXISTS(SELECT 1 FROM channel_listings WHERE product_id = $1) AS "listing!"
         "#,
         id
     )
     .fetch_one(pool)
     .await?;
 
-    Ok(if row.varian {
-        Some("masih punya varian")
+    Ok(if row.listing {
+        Some("terhubung ke listing marketplace")
+    } else {
+        None
+    })
+}
+
+#[derive(Debug, Clone)]
+pub struct ProdukTerkunci {
+    pub id: Uuid,
+    pub name: String,
+    pub seo_name: Option<String>,
+    pub parent_id: Option<Uuid>,
+    pub stock_qty: i32,
+    pub jumlah_varian: i64,
+}
+
+/// Mengunci baris produk berurutan `id` agar tautkan/lepas dua permintaan paralel tak saling menyalip.
+pub async fn kunci_produk(
+    tx: &mut Transaction<'_, Postgres>,
+    ids: &[Uuid],
+) -> AppResult<Vec<ProdukTerkunci>> {
+    let rows = sqlx::query_as!(
+        ProdukTerkunci,
+        r#"
+        SELECT p.id, p.name, p.seo_name, p.parent_id, p.stock_qty,
+               (SELECT count(*) FROM products v WHERE v.parent_id = p.id) AS "jumlah_varian!"
+        FROM products p
+        WHERE p.id = ANY($1)
+        ORDER BY p.id
+        FOR UPDATE OF p
+        "#,
+        ids
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    Ok(rows)
+}
+
+#[derive(Debug, Clone)]
+pub struct SaudaraVarian {
+    pub id: Uuid,
+    pub name: String,
+    pub seo_name: Option<String>,
+}
+
+pub async fn varian_saudara<'e>(
+    db: impl sqlx::PgExecutor<'e>,
+    parent_id: Uuid,
+) -> AppResult<Vec<SaudaraVarian>> {
+    let rows = sqlx::query_as!(
+        SaudaraVarian,
+        "SELECT id, name, seo_name FROM products WHERE parent_id = $1 ORDER BY name, id",
+        parent_id
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(rows)
+}
+
+/// Penahan menjadikan produk sebagai induk: hanya yang masih berjalan; riwayat penjualan tak menghalangi.
+pub async fn penahan_jadi_induk<'e>(
+    db: impl sqlx::PgExecutor<'e>,
+    id: Uuid,
+) -> AppResult<Option<&'static str>> {
+    let row = sqlx::query!(
+        r#"
+        SELECT
+            EXISTS(SELECT 1 FROM ticket_items ti JOIN tickets t ON t.id = ti.ticket_id
+                   WHERE ti.product_id = $1 AND t.status <> 'handed_over')   AS "tiket!",
+            EXISTS(SELECT 1 FROM external_order_items i JOIN external_orders o ON o.id = i.external_order_id
+                   WHERE i.product_id = $1 AND o.status IN ('new', 'processing')) AS "pesanan!",
+            EXISTS(SELECT 1 FROM channel_listings WHERE product_id = $1)      AS "listing!"
+        "#,
+        id
+    )
+    .fetch_one(db)
+    .await?;
+
+    Ok(if row.tiket {
+        Some("masih ada di tugas packing yang belum selesai")
+    } else if row.pesanan {
+        Some("masih ada di pesanan marketplace yang belum dikirim")
     } else if row.listing {
         Some("terhubung ke listing marketplace")
     } else {
@@ -650,10 +735,53 @@ pub async fn penahan_ubah_sku(pool: &PgPool, id: Uuid) -> AppResult<Option<&'sta
     })
 }
 
-/// Menghapus produk beserta batch dan ledger stoknya; pemanggil wajib memeriksa `penahan_hapus` dulu, karena produk yang pernah terjual tak boleh kehilangan jejaknya.
+/// `false` berarti calon sudah berubah sejak dikunci (race) dan pemanggil wajib membatalkan.
+pub async fn pasang_induk(
+    tx: &mut Transaction<'_, Postgres>,
+    parent_id: Uuid,
+    variant_id: Uuid,
+) -> AppResult<bool> {
+    let hasil = sqlx::query!(
+        r#"
+        UPDATE products SET parent_id = $1, updated_at = now()
+        WHERE id = $2 AND id <> $1 AND parent_id IS NULL
+          AND NOT EXISTS(SELECT 1 FROM products v WHERE v.parent_id = $2)
+        "#,
+        parent_id,
+        variant_id
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    Ok(hasil.rows_affected() > 0)
+}
+
+pub async fn lepas_induk(
+    tx: &mut Transaction<'_, Postgres>,
+    parent_id: Uuid,
+    variant_id: Uuid,
+) -> AppResult<bool> {
+    let hasil = sqlx::query!(
+        "UPDATE products SET parent_id = NULL, updated_at = now() WHERE id = $2 AND parent_id = $1",
+        parent_id,
+        variant_id
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    Ok(hasil.rows_affected() > 0)
+}
+
+/// Menghapus produk beserta batch dan ledger stoknya; varian induk dilepas lebih dulu; pemanggil wajib memeriksa `penahan_hapus` dulu, karena produk yang pernah terjual tak boleh kehilangan jejaknya.
 pub async fn delete_product(pool: &PgPool, id: Uuid) -> AppResult<bool> {
     let mut tx = pool.begin().await?;
 
+    sqlx::query!(
+        "UPDATE products SET parent_id = NULL, updated_at = now() WHERE parent_id = $1",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
     sqlx::query!("DELETE FROM product_batches WHERE product_id = $1", id)
         .execute(&mut *tx)
         .await?;

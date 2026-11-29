@@ -23,11 +23,20 @@ use uuid::Uuid;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/products", get(list_products).post(create_product))
+        .route("/products/induk", axum::routing::post(create_induk))
         .route(
             "/products/{id}",
             get(get_product)
                 .patch(update_product)
                 .delete(delete_product),
+        )
+        .route(
+            "/products/{id}/variants",
+            axum::routing::post(link_variants),
+        )
+        .route(
+            "/products/{id}/variants/{variant_id}",
+            delete(unlink_variant),
         )
         .route(
             "/products/{id}/batches",
@@ -130,15 +139,90 @@ async fn get_product(
     _user: CurrentUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<ProductDetail>> {
-    let product = service::ambil_produk(&state, id).await?;
+    Ok(Json(detail(&state, id).await?))
+}
+
+async fn detail(state: &AppState, id: Uuid) -> AppResult<ProductDetail> {
+    let product = service::ambil_produk(state, id).await?;
     let variants = repo::list_variants(&state.pool, id).await?;
     let batches = repo::list_batches(&state.pool, id).await?;
 
-    Ok(Json(ProductDetail {
+    Ok(ProductDetail {
         product,
         variants,
         batches,
-    }))
+    })
+}
+
+// --- Produk induk dan varian ---
+
+#[derive(Debug, Deserialize)]
+struct IndukCreateRequest {
+    name: String,
+    seo_name: Option<String>,
+    category_id: Option<Uuid>,
+    product_type: Option<String>,
+    sku: String,
+    #[serde(default)]
+    variant_ids: Vec<Uuid>,
+}
+
+async fn create_induk(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Json(body): Json<IndukCreateRequest>,
+) -> AppResult<(axum::http::StatusCode, Json<ProductDetail>)> {
+    user.require(&[Role::Owner])?;
+
+    let id = service::buat_induk(
+        &state,
+        user.id,
+        service::BuatIndukInput {
+            name: body.name,
+            seo_name: body.seo_name,
+            category_id: body.category_id,
+            product_type: body.product_type,
+            sku: body.sku,
+            variant_ids: body.variant_ids,
+        },
+    )
+    .await?;
+
+    Ok((
+        axum::http::StatusCode::CREATED,
+        Json(detail(&state, id).await?),
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct TautkanVarianRequest {
+    #[serde(default)]
+    variant_ids: Vec<Uuid>,
+}
+
+async fn link_variants(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    Json(body): Json<TautkanVarianRequest>,
+) -> AppResult<Json<ProductDetail>> {
+    user.require(&[Role::Owner])?;
+
+    service::tautkan_varian(&state, id, body.variant_ids).await?;
+
+    Ok(Json(detail(&state, id).await?))
+}
+
+async fn unlink_variant(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path((id, variant_id)): Path<(Uuid, Uuid)>,
+) -> AppResult<axum::http::StatusCode> {
+    user.require(&[Role::Owner])?;
+
+    service::lepas_varian(&state, id, variant_id).await?;
+
+    Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
 // --- Membuat produk ---
@@ -336,17 +420,41 @@ async fn update_product(
     Ok(Json(service::ambil_produk(&state, id).await?))
 }
 
-/// Menghapus produk sungguhan selama tak tersangkut varian, tiket, pesanan, listing, daftar belanja, riwayat kasir, atau stok; selebihnya hanya bisa dinonaktifkan.
+#[derive(Debug, Deserialize)]
+struct HapusQuery {
+    #[serde(default)]
+    lepas_varian: bool,
+}
+
+/// Menghapus produk sungguhan selama tak tersangkut tiket, pesanan, listing, daftar belanja, riwayat kasir, atau stok; induk hanya dengan `lepas_varian`, selebihnya hanya bisa dinonaktifkan.
 async fn delete_product(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(id): Path<Uuid>,
+    Query(q): Query<HapusQuery>,
 ) -> AppResult<axum::http::StatusCode> {
     user.require(&[Role::Owner])?;
 
     let produk = service::ambil_produk(&state, id).await?;
 
-    if let Some(penahan) = repo::penahan_hapus(&state.pool, id).await? {
+    if let Some(induk_id) = produk.parent_id {
+        let induk = service::ambil_produk(&state, induk_id).await?;
+        if induk.variant_count <= 1 {
+            return Err(AppError::conflict(format!(
+                "\"{}\" adalah varian terakhir dari \"{}\". Hapus induknya (dengan melepas varian) atau tautkan varian lain dulu.",
+                produk.name, induk.name
+            )));
+        }
+    }
+
+    if produk.variant_count > 0 && !q.lepas_varian {
+        return Err(AppError::conflict(format!(
+            "\"{}\" masih punya {} varian. Untuk menghapus induk, centang \"Lepas semua varian\" di halaman produknya; variannya akan menjadi produk biasa.",
+            produk.name, produk.variant_count
+        )));
+    }
+
+    if let Some(penahan) = repo::penahan_hapus(&state.pool, id, q.lepas_varian).await? {
         return Err(AppError::conflict(format!(
             "\"{}\" tidak bisa dihapus karena {penahan}. Nonaktifkan saja.",
             produk.name
@@ -582,6 +690,12 @@ async fn adjust_stock(
     }
     let alasan = stock::alasan_koreksi(body.change_qty, body.reason.as_deref())
         .map_err(AppError::bad_request)?;
+
+    if service::ambil_produk(&state, id).await?.variant_count > 0 {
+        return Err(AppError::bad_request(
+            "Produk ini punya varian. Koreksi stok di variannya, bukan di induk.",
+        ));
+    }
 
     // Tanpa `batch_id`: koreksi turun memakai FEFO, koreksi naik dibuatkan batch tanpa asal oleh `stock::tambah`, karena opname tak tahu kiriman mana yang selisih.
     let line = StockLine {

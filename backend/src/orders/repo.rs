@@ -484,6 +484,7 @@ pub struct VarianLabel {
     pub variant_grade: Option<String>,
     pub variant_size: Option<Decimal>,
     pub is_active: bool,
+    pub seo_name: Option<String>,
 }
 
 pub enum CocokSku {
@@ -508,7 +509,7 @@ pub async fn cari_sku_label(pool: &PgPool, sku: &str) -> AppResult<CocokSku> {
 
     let anak: Vec<VarianLabel> = sqlx::query_as(
         r#"
-        SELECT id, brand_name, variant_grade, variant_size, is_active
+        SELECT id, brand_name, variant_grade, variant_size, is_active, seo_name
         FROM products
         WHERE parent_id = $1
         ORDER BY variant_size NULLS LAST, brand_name

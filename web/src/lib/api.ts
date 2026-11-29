@@ -105,7 +105,7 @@ export interface Product {
   name: string;
   /** Judul untuk marketplace. `null` berarti belum diisi. */
   seo_name: string | null;
-  /** SKU dirakit otomatis sekali saat produk dibuat lalu dibeku (`Jenis+Grade - Merek - Ukuran`); varian menambah sumbunya di belakang SKU induk sehingga satu produk berbagi satu awalan. */
+  /** SKU dirakit otomatis sekali saat produk dibuat lalu dibeku (`Jenis+Grade - Merek - Ukuran`); varian menambah sumbunya di belakang SKU induk sehingga satu produk berbagi satu awalan. SKU induk Shopee diisi manual dan harus sama persis dengan SKU Induk di listing Shopee. */
   sku: string | null;
   brand_name: string | null;
   product_type: string | null;
