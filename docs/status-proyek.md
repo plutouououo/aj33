@@ -13,7 +13,8 @@ Panduan terpisah: [`panduan-deploy.md`](panduan-deploy.md) ·
 
 POS multi-platform untuk satu toko: kasir di tempat, katalog produk dengan
 stok, pesanan marketplace (TikTok Shop), dan tiket packing untuk pengepak.
-Tiga peran: `owner`, `kasir`, `pengepak`.
+Empat peran: `owner`, `kasir`, `pengepak`, `supervisor` (kasir plus Pesanan
+Masuk; Pengaturan hanya Akun).
 
 ## Susunan
 

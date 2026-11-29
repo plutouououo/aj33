@@ -204,7 +204,7 @@ function labelBatch(b: ProductBatch): string {
                 {pengepak.map((p) => (
                   <option value={p.id}>{p.name}</option>
                 ))}
-                <option value={user.id}>Saya sendiri</option>
+                {user.role === 'owner' && <option value={user.id}>Saya sendiri</option>}
               </select>
             </div>
             <button class="tombol-utama" type="submit" name="aksi" value="kirim">

@@ -147,13 +147,13 @@ struct UserListQuery {
     role: Option<String>,
 }
 
-/// Pengguna aktif untuk dipilih owner, mis. pengepak tujuan tiket.
+/// Pengguna aktif untuk dipilih owner atau supervisor, mis. pengepak tujuan tiket.
 async fn list_users(
     State(state): State<AppState>,
     user: CurrentUser,
     axum::extract::Query(q): axum::extract::Query<UserListQuery>,
 ) -> AppResult<Json<Vec<repo::Pengguna>>> {
-    user.require(&[Role::Owner])?;
+    user.require(&[Role::Owner, Role::Supervisor])?;
 
     let role = match q.role.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
         Some(raw) => Some(

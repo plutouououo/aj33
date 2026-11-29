@@ -84,7 +84,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
 // --- Bentuk data dari backend ---
 
-export type Role = 'owner' | 'kasir' | 'pengepak';
+export type Role = 'owner' | 'kasir' | 'pengepak' | 'supervisor';
 
 export interface User {
   id: string;

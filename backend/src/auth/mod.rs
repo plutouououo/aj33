@@ -19,6 +19,7 @@ pub enum Role {
     Owner,
     Kasir,
     Pengepak,
+    Supervisor,
 }
 
 impl Role {
@@ -27,6 +28,7 @@ impl Role {
             Self::Owner => "owner",
             Self::Kasir => "kasir",
             Self::Pengepak => "pengepak",
+            Self::Supervisor => "supervisor",
         }
     }
 
@@ -35,6 +37,7 @@ impl Role {
             "owner" => Some(Self::Owner),
             "kasir" => Some(Self::Kasir),
             "pengepak" => Some(Self::Pengepak),
+            "supervisor" => Some(Self::Supervisor),
             _ => None,
         }
     }

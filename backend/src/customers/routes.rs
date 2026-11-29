@@ -169,7 +169,7 @@ async fn create_customer(
     user: CurrentUser,
     Json(body): Json<CustomerCreateRequest>,
 ) -> AppResult<(axum::http::StatusCode, Json<Customer>)> {
-    user.require(&[Role::Kasir, Role::Owner])?;
+    user.require(&[Role::Kasir, Role::Owner, Role::Supervisor])?;
 
     let name = body.name.trim();
     periksa_nama(name)?;
@@ -220,7 +220,7 @@ async fn update_customer(
     Path(id): Path<Uuid>,
     Json(body): Json<CustomerUpdateRequest>,
 ) -> AppResult<Json<Customer>> {
-    user.require(&[Role::Kasir, Role::Owner])?;
+    user.require(&[Role::Kasir, Role::Owner, Role::Supervisor])?;
 
     let name = match body.name {
         Some(name) => {

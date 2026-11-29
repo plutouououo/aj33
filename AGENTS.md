@@ -6,7 +6,8 @@ Panduan untuk AI agent yang mengerjakan repo ini. Baca ini dulu sebelum menyentu
 
 POS multi-platform untuk satu toko: kasir di tempat, katalog produk dengan stok,
 pesanan marketplace (TikTok Shop, Shopee), dan tiket packing untuk pengepak.
-Tiga peran: `owner`, `kasir`, `pengepak`.
+Empat peran: `owner`, `kasir`, `pengepak`, `supervisor` (kasir plus Pesanan
+Masuk; Pengaturan hanya Akun).
 
 Ringkasan lengkap keadaan proyek, jebakan yang sudah pernah ditemui, dan
 catatan serah-terima: [`docs/status-proyek.md`](docs/status-proyek.md). Baca

@@ -80,7 +80,7 @@ async fn kirim_tiket(
     user: CurrentUser,
     Json(body): Json<KirimRequest>,
 ) -> AppResult<(axum::http::StatusCode, Json<KirimResponse>)> {
-    user.require(&[Role::Owner])?;
+    user.require(&[Role::Owner, Role::Supervisor])?;
 
     let pesanan: Vec<service::PesananKirim> = body
         .orders

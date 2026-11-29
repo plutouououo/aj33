@@ -453,7 +453,7 @@ async fn catat_label(
     user: CurrentUser,
     Json(body): Json<LabelRequest>,
 ) -> AppResult<Json<Vec<HasilLabel>>> {
-    user.require(&[Role::Owner])?;
+    user.require(&[Role::Owner, Role::Supervisor])?;
     Ok(Json(service::catat_label(&state.pool, body.labels).await?))
 }
 
@@ -487,7 +487,7 @@ async fn batalkan_pesanan(
     user: CurrentUser,
     Json(body): Json<BatalRequest>,
 ) -> AppResult<Json<BatalResult>> {
-    user.require(&[Role::Owner])?;
+    user.require(&[Role::Owner, Role::Supervisor])?;
 
     if body.order_ids.is_empty() {
         return Err(AppError::bad_request(

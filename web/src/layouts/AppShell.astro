@@ -1,7 +1,7 @@
 ---
 import '../styles/theme.css';
 import type { User } from '../lib/api';
-import { bolehAkses } from '../lib/session';
+import { adaPengaturan, bolehAkses } from '../lib/session';
 
 interface Props {
   judul: string;
@@ -65,7 +65,7 @@ const grupTampil = user
   : [];
 
 const tabTampil = user ? TAB_BAWAH.filter((m) => bolehAkses(user.role, m.href)) : [];
-const bolehPengaturan = user ? bolehAkses(user.role, '/pengaturan') : false;
+const bolehPengaturan = user ? adaPengaturan(user.role) : false;
 
 const aktif = (href: string) => path === href || path.startsWith(`${href}/`);
 
@@ -189,7 +189,7 @@ const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
               </span>
               {bolehPengaturan && (
                 <a
-                  href="/pengaturan"
+                  href="/pengaturan/akun"
                   title="Pengaturan"
                   aria-label="Pengaturan"
                   aria-current={aktif('/pengaturan') ? 'page' : undefined}

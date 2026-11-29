@@ -35,6 +35,7 @@ export function bolehTanpaLogin(pathname: string): boolean {
 export function berandaUntuk(role: Role): string {
   switch (role) {
     case 'kasir':
+    case 'supervisor':
       return '/kasir';
     case 'pengepak':
       return '/tiket';
@@ -60,7 +61,15 @@ const AKSES: Record<Role, readonly string[] | 'semua'> = {
   owner: 'semua',
   kasir: ['/kasir'],
   pengepak: ['/tiket', '/kasir'],
+  supervisor: ['/kasir', '/pesanan'],
 };
+
+/** Peran yang diberi tautan Pengaturan; di luar owner isinya hanya Akun (halaman umum), kasir dan pengepak tetap tanpa tautan. */
+const ADA_PENGATURAN: readonly Role[] = ['owner', 'supervisor'];
+
+export function adaPengaturan(role: Role): boolean {
+  return ADA_PENGATURAN.includes(role);
+}
 
 function cocok(daftar: readonly string[], pathname: string): boolean {
   return daftar.some((awalan) => pathname === awalan || pathname.startsWith(`${awalan}/`));

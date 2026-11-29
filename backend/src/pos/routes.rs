@@ -59,7 +59,7 @@ async fn checkout(
     headers: HeaderMap,
     Json(body): Json<CheckoutRequest>,
 ) -> AppResult<(axum::http::StatusCode, Json<Transaction>)> {
-    user.require(&[Role::Kasir, Role::Owner])?;
+    user.require(&[Role::Kasir, Role::Owner, Role::Supervisor])?;
 
     // Header wajib karena tanpa kunci request yang terkirim ulang karena jaringan putus jadi transaksi kedua (stok dua kali, tagihan dua kali).
     let idempotency_key = headers

@@ -85,12 +85,12 @@ async fn hapus(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Owner saja: dipanggil server Astro saat owner mengirim tiket, untuk mengirim notifikasi ke perangkat pengepak tujuan.
+/// Dipanggil server Astro saat owner atau supervisor mengirim tiket, untuk mengirim notifikasi ke perangkat pengepak tujuan.
 async fn milik(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Vec<Langganan>>> {
-    user.require(&[Role::Owner])?;
+    user.require(&[Role::Owner, Role::Supervisor])?;
     Ok(Json(repo::milik(&state.pool, id).await?))
 }
