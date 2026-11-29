@@ -141,7 +141,7 @@ const modeUbah = nilai.id !== '';
 // Angka laba rugi dipakai supaya total semua beban sama persis dengan pengurang Laba di Ringkasan.
 const lr = (await api<ProfitLossReport>(`/reports/profit-loss?${kueriPeriodeApi(saringan)}`, { token })).current;
 const rincianBeban = [
-  { label: 'Beban operasional (dicatat manual)', nilai: lr.operating_expenses_total, ket: 'Rincian di tabel bawah' },
+  { label: 'Beban operasional', nilai: lr.operating_expenses_total, ket: 'Rincian di tabel bawah' },
   { label: 'Ongkir ditanggung toko', nilai: lr.shipping_subsidy, ket: 'Diskon ongkir dari transaksi' },
   { label: 'Komisi platform', nilai: lr.commission_fee + lr.dynamic_commission_fee, ket: 'Shopee dan Tokopedia' },
   { label: 'Biaya layanan', nilai: lr.service_fee, ket: 'Shopee' },
