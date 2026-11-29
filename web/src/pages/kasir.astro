@@ -1702,6 +1702,10 @@ function ringkasBatch(p: Product): string {
       });
     }
 
+    // Halaman yang dibuka langsung di kanal marketplace tak punya pilihan Toko untuk diingat, jadi baliknya ke Tunai seperti halaman baru.
+    var metodeToko = 'cash';
+    var tadiMarketplace = null;
+
     function tunai() {
       var m = borang.querySelector('[data-metode]:checked');
       return !m || m.value === 'cash';
@@ -1775,11 +1779,17 @@ function ringkasBatch(p: Product): string {
       // Diskon ongkir menanggung seluruh ongkir (beban toko), sama dengan `shipping_borne_by_store` di `pos/service.rs`.
       var potongan = gratisOngkir && gratisOngkir.checked ? biaya : 0;
 
-      // Marketplace tanpa pilihan metode: radio "E-wallet" dipaksa tercentang di sini agar ganti kanal tanpa reload tidak mengirim metode lama.
+      // Marketplace tanpa pilihan metode: radio "E-wallet" dipaksa tercentang agar ganti kanal tanpa reload tidak mengirim metode lama, dan pilihan Toko dikembalikan saat kasir balik ke kanal Toko.
       if (isMarketplace) {
+        var metodeTercentang = borang.querySelector('[data-metode]:checked');
+        if (tadiMarketplace === false && metodeTercentang) metodeToko = metodeTercentang.value;
         var radioEwallet = borang.querySelector('[data-metode][value="ewallet"]');
         if (radioEwallet && !radioEwallet.checked) radioEwallet.checked = true;
+      } else if (tadiMarketplace) {
+        var radioToko = borang.querySelector('[data-metode][value="' + metodeToko + '"]');
+        if (radioToko) radioToko.checked = true;
       }
+      tadiMarketplace = isMarketplace;
       if (blokMetodePilihan) blokMetodePilihan.classList.toggle('hidden', isMarketplace);
       if (blokMetodeShopee) blokMetodeShopee.classList.toggle('hidden', !isShopee);
       if (blokMetodeTiktok) blokMetodeTiktok.classList.toggle('hidden', !isTiktok);
