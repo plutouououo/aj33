@@ -476,6 +476,132 @@ Ditemukan dengan membaca kode, belum direproduksi lewat UI.
 - **Pesanan yang dibatalkan platform** (`cancelled`) tidak bisa dijadikan tugas
   packing dan tidak bisa diselesaikan (`handed_over`), jadi stok tidak terpotong.
 
+### Analitik, segmentasi, dan gabung pelanggan (migrasi 0047)
+
+`/pelanggan` kini bertab (`components/TabPelanggan.astro`): **Daftar**
+(`/pelanggan`), **Analitik** (`/pelanggan/analitik`: ringkasan, performa kanal,
+akuisisi, peta waktu, jarak beli, kohort, wilayah, produk favorit), dan
+**Segmen** (`/pelanggan/segmen`). Semua owner saja. Backend:
+`GET /api/reports/customers` (satu endpoint untuk seluruh tab Analitik, di
+`backend/src/reports/pelanggan/`) dan `GET /api/reports/customers/segments`.
+Gabung duplikat ada di `/pelanggan/[id]` (`backend/src/customers/gabung*.rs`).
+Semua dihitung saat diminta, query berurutan, tanpa indeks baru; bila respons
+lebih dari 300 ms, kandidat indeks `(customer_id, created_at) WHERE
+status='completed' AND customer_id IS NOT NULL` di migrasi berikutnya.
+
+**Batasan data (baca sebelum menafsirkan angka):**
+
+- `customers` tanpa constraint unik. Hanya dua FK ke `customers.id`:
+  `transactions.customer_id` dan `external_orders.customer_id`. Tabel lain
+  (tickets, ticket_items, `order_shipping_address`, `external_order_items`)
+  merujuk `external_orders`. `transactions.customer_name_snapshot` hanya teks.
+- Kasir: pelanggan opsional (NULL = pembeli anonim). Semua angka "per
+  pelanggan" hanya mewakili transaksi yang mencatat pelanggan; UI menampilkan
+  Cakupan Identitas dan memperingatkan bila di bawah 50%.
+- Pelanggan Shopee lahir dari label PDF (`orders::repo::insert_pesanan_label`
+  mencocokkan nama + alamat persis); saat tiket selesai transaksinya memakai
+  `external_orders.customer_id`. Pesanan TikTok lewat sinkron API tak punya
+  pelanggan, jadi kanal `tiktok` (Tokopedia) nyaris tak punya data pelanggan.
+- `transactions.created_at` pesanan marketplace = saat owner menyelesaikan
+  tiket, bukan saat pembeli memesan. Karena itu **peta waktu hanya untuk kanal
+  toko**; bila kanal Shopee/Tokopedia dipilih, UI menjelaskannya.
+- Laba kotor per pelanggan memakai HPP dari `stock_adjustments` (sama dengan
+  laporan) dan menjadi batas atas bila ada barang tanpa harga beli
+  (`items_without_cost`). Angkanya historis, bukan prediksi.
+
+**Definisi metrik** (omzet = `subtotal - discount_amount`, ongkir di luar;
+hanya `status = 'completed'`; tanggal toko = Asia/Jakarta):
+
+- **Hari belanja**: tanggal berbeda tempat pelanggan punya minimal satu
+  transaksi completed; dua nota sehari dihitung satu.
+- **Aktif**: pelanggan dengan minimal satu hari belanja di periode. **Baru**:
+  hari belanja pertamanya (sepanjang riwayat, dalam kanal) jatuh di periode.
+  **Beli ulang**: aktif di periode dan punya minimal 2 hari belanja dari awal
+  riwayat sampai akhir periode.
+- Tingkat beli ulang = beli ulang / aktif; AOV = omzet / jumlah transaksi
+  (semua, termasuk anonim); cakupan identitas = transaksi bernama / semua
+  transaksi (dan versi omzet). Ketiganya dihitung frontend.
+- Saringan kanal membatasi transaksi yang dihitung, termasuk penentuan
+  "belanja pertama". `lifetime.*` sepanjang riwayat (abaikan periode, ikut
+  kanal). `customer_total` potret semua pelanggan, abaikan periode dan kanal.
+- **Jarak antar-pembelian**: selisih hari belanja berurutan per pelanggan,
+  hanya jeda yang tanggal akhirnya di periode; median dan enam keranjang
+  (1–7, 8–14, 15–30, 31–60, 61–90, lebih dari 90 hari).
+- **Kohort**: 12 bulan terakhir sampai bulan berjalan, tidak mengikuti
+  periode. Kohort = bulan hari belanja pertama; sel = persen anggota yang
+  belanja di bulan kohort + k. Bulan berjalan belum utuh.
+- **Wilayah**: pelanggan aktif dikelompokkan per kota (huruf besar, dipangkas);
+  klik kota untuk turun ke kecamatan (`?kota=`). Kosong = "Tanpa wilayah".
+
+**Segmen RFM** (potret hari ini, semua kanal; aturan pertama yang cocok
+dipakai; konstanta `AMBANG` di `reports/pelanggan/segmen.rs`, dikirim ke UI
+lewat `thresholds` supaya teks aturan tak bisa lepas dari kode). R = hari sejak
+belanja terakhir, F90 = hari belanja dalam 90 hari, umur = hari sejak belanja
+pertama:
+
+| Segmen | Aturan | Saran |
+| --- | --- | --- |
+| Belum Belanja | tak pernah belanja | Baru data kontak; ajak belanja pertama. |
+| Juara | R ≤ 14 dan F90 ≥ 4 | Utamakan stoknya, tawarkan harga grosir. |
+| Baru | umur ≤ 30 | Sapa dan pastikan belanja kedua. |
+| Setia | R ≤ 30 dan F90 ≥ 2 | Pertahankan layanan dan ketersediaan barangnya. |
+| Sesekali | R ≤ 30 | Kabari saat stok baru datang. |
+| Berisiko | R ≤ 90 dan total hari belanja ≥ 2 | Hubungi dan tanyakan kenapa belum kembali. |
+| Sekali Beli | R ≤ 90 | Tawarkan alasan untuk pembelian kedua. |
+| Pasif | R > 90 | Coba ajak kembali, atau relakan. |
+
+Alasan ambang: ayam beku tahan sekitar 1–3 bulan di freezer, jadi pelanggan
+rumah tangga wajar isi ulang tiap 2–4 minggu; reseller membeli mingguan.
+Karena itu 30 hari tanpa belanja sudah di luar ritme isi ulang rumah tangga
+(batas Setia/Sesekali/Baru), 14 hari dengan 4 hari belanja dalam 90 hari
+membedakan reseller mingguan (Juara) dari pembeli biasa, dan 90 hari
+mendekati habisnya umur simpan satu pembelian besar: lewat itu pelanggan
+dianggap Pasif. Ambang ini tebakan berbasis ritme dagangan, belum dikalibrasi
+dengan data nyata, dan sengaja konstanta kode (tidak bisa diatur dari UI).
+Mengubahnya cukup di `AMBANG`; uji batas di `segmen.rs` harus ikut disesuaikan.
+
+**Gabung pelanggan duplikat** (`POST /api/customers/{id}/merge`; pelanggan yang
+dibuka = UTAMA, duplikat dihapus):
+
+- Alur: calon duplikat (telepon sama, nama sama, nama mirip sekota, alamat
+  sama) atau cari manual → pratinjau (`GET .../merge-preview?duplicate=`) →
+  centang konfirmasi → gabung. Satu transaksi DB; kedua baris dikunci
+  `FOR UPDATE` berurut id; bila jumlah transaksi/pesanan duplikat berubah
+  sejak pratinjau dibuka, 409 dan tak ada yang berubah.
+- Yang dipindah: semua `transactions` (termasuk void) dan `external_orders`
+  duplikat ke utama. `customer_name_snapshot` tidak disentuh.
+- Isian: nama, telepon, email, alamat, username dan referensi eksternal milik
+  utama bila ada, selain itu milik duplikat; kota + kecamatan diambil
+  sepasang (dari duplikat hanya bila utama tak punya keduanya); asal selalu
+  milik utama; `created_at` yang lebih awal. Nilai duplikat yang berbeda
+  ditampilkan sebagai peringatan di pratinjau.
+- Jejak: baris `customer_merges` dengan `merged_snapshot` (JSON seluruh data
+  duplikat). Tabel ini sengaja tanpa FK.
+- **Alias label:** tabel `customer_aliases` menyimpan nama + alamat duplikat
+  (unik per pasangan). `insert_pesanan_label` mencocokkan pelanggan marketplace
+  persis dulu, lalu alias, baru membuat pelanggan baru; jadi label Shopee
+  berikutnya dengan identitas lama jatuh ke pelanggan utama, bukan melahirkan
+  duplikat lagi. Alias milik duplikat dipindah ke utama sebelum DELETE
+  (CASCADE), sehingga gabung berantai A→B→C tetap menunjuk C.
+- Migrasi 0047 menambah `customer_merges` dan `customer_aliases` (RLS aktif
+  seperti tabel lain).
+
+**Keterbatasan yang diterima:**
+
+- **Tidak bisa dibatalkan.** Tak ada fitur batal gabung; hanya
+  `merged_snapshot` yang tersisa untuk pemulihan manual lewat SQL.
+- Nomor telepon duplikat yang bentrok (berbeda dari utama) tidak disimpan dan
+  tidak dijadikan alias: kasir yang membuat pelanggan dengan nomor itu lagi
+  melahirkan pelanggan baru. Email berbeda juga tak disimpan.
+- **Angka analitik bergeser setelah gabung** (memang tujuannya): beli ulang
+  dan hari belanja utama naik, total pelanggan turun satu, omzet dan jumlah
+  transaksi tetap, segmen utama dihitung ulang dari riwayat gabungan.
+- Kasir yang sedang memilih pelanggan duplikat tepat saat digabung mendapat
+  galat sekali; kirim ulang `Idempotency-Key` lama dengan pelanggan duplikat
+  dijawab 409 (jendela kirim ulang hanya hitungan detik, jadi diterima).
+- Dilewatkan dari lingkup: lencana segmen di rincian pelanggan, tautan
+  WhatsApp, ekspor CSV, "waktunya beli lagi", ambang yang bisa diatur.
+
 ---
 
 ## Jebakan yang sudah memakan waktu

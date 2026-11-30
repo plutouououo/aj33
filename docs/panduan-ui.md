@@ -399,6 +399,68 @@ halaman itu.
 Simpan yang berhasil memakai **POST/redirect/GET** (`303`) ke halaman hasilnya,
 supaya refresh tidak membuat data kedua.
 
+## Pola halaman analitik pelanggan
+
+Dipakai `/pelanggan`, `/pelanggan/analitik`, `/pelanggan/segmen`, dan kartu
+gabung di `/pelanggan/[id]`. Semuanya berfungsi penuh tanpa JS: tab adalah
+tautan, saringan `GET`, aksi `POST` + redirect/GET (`303`). Jangan menambah
+`<script>` untuk bagian ini.
+
+**Tab Pelanggan.** `components/TabPelanggan.astro` (Daftar · Analitik ·
+Segmen) memakai markup dan kelas `TabLaporan.astro` (`nav-tautan`,
+`nav-tautan-aktif`, `aria-current="page"`). Beda dengan bilah tab bagian: ini
+tab **antarhalaman**, jadi tiap tab halaman sendiri dan membawa periode serta
+kanal aktif lewat string kueri. Letaknya elemen pertama di dalam `AppShell`.
+
+**Pil segmen.** Di atas daftar segmen: `<nav aria-label="Segmen">` berisi
+tautan `pil pil-aktif` (dengan `aria-current="page"`) untuk yang terpilih dan
+`pil pil-diam` untuk lainnya, masing-masing "Label (jumlah)" ditambah satu pil
+"Semua". Pil memfilter lewat URL (`?segmen=`), bukan panel yang disembunyikan,
+dan membawa saringan lain kecuali `halaman`. Di kolom tabel, segmen tetap
+tampil sebagai lencana berteks (`.lencana-selesai` untuk Juara/Setia,
+`.lencana-berjalan` Baru, `.lencana-perlu-tindakan` Berisiko/Sekali Beli,
+`.lencana-nonaktif` Sesekali/Pasif/Belum Belanja), karena warna saja tak boleh
+menyampaikan status. Di bawah pil, satu `.kartu` menjelaskan aturan dan saran
+segmen terpilih; teks aturan dirakit dari `thresholds` respons, bukan ditulis
+ulang di frontend.
+
+**Peta panas dan kohort.** `PetaWaktu` (jam × hari) dan `KohortPelanggan`
+(bulan kohort × bulan ke-k) dibuat dengan HTML/CSS yang dihitung saat render,
+tanpa pustaka grafik. Aturannya:
+
+- **Lima tingkat warna** dari skala `merah-*` (merek): `bg-merah-50`, `100`,
+  `300`, `500`, `700` menurut porsi terhadap nilai maksimum (≤20%, ≤40%, ≤60%,
+  ≤80%, sisanya). Teks putih mulai tingkat 500, gelap di bawahnya (kontras).
+  Merah bahaya `red-*` tidak dipakai.
+- **Setiap sel memuat angkanya sebagai teks** (jumlah transaksi atau persen
+  retensi), bukan hanya warna. Peta waktu menambah `title` dan `sr-only`
+  ("Sab 09.00: 12 transaksi"), satu kalimat ringkasan ("Paling ramai: ..."),
+  dan `<details>` "Lihat sebagai tabel".
+- **Menggulir di dalam kartunya.** Grid dibungkus `overflow-x-auto`; halaman
+  tidak boleh punya gulir horizontal di 390px. Kolom pertama kohort `sticky
+  left-0` supaya bulan tetap terlihat saat digulir.
+- Keadaan kosong berupa kalimat ("Belum ada transaksi toko pada periode ini."),
+  bukan kartu kosong atau grafik kosong; bila datanya memang tak ada untuk
+  kanal itu, katakan sebabnya.
+
+**Kartu gabung (aksi merusak).** `<section class="kartu sasaran-bagian"
+id="gabung">` di rincian pelanggan, alurnya berurutan: calon duplikat atau
+cari manual → pratinjau → konfirmasi. Aturannya:
+
+- Pratinjau memperlihatkan **sebelum dan sesudah** berdampingan (utama,
+  duplikat, hasil), jumlah yang dipindah, dan peringatan data yang tak
+  disimpan (`Peringatan`), plus kalimat tegas bahwa duplikat dihapus dan
+  tidak bisa dibatalkan.
+- Konfirmasi memakai **checkbox `required`** ber-`<label for>` yang
+  menyebutkan akibatnya ("Saya paham duplikat akan dihapus dan ini tidak bisa
+  dibatalkan"); server tetap memeriksanya karena atribut `required` bisa
+  dilewati. Tombol kirim `.tombol-bahaya` bernama jelas ("Gabungkan ke
+  {nama}"), dan di sebelahnya `.tombol-halus` "Batal".
+- Hanya ada satu `.tombol-utama` per layar (Simpan Perubahan yang ada); aksi
+  gabung tidak pernah memakainya.
+- Galat dari backend tampil apa adanya di dalam kartu gabung, dan pratinjau
+  dirender ulang; galat kandidat/pratinjau tidak menggagalkan seluruh halaman.
+
 ## Aksesibilitas
 
 Yang tidak boleh dilewat:
