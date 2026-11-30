@@ -596,15 +596,16 @@ pub async fn insert_pesanan_label(pool: &PgPool, label: &LabelBaru<'_>) -> AppRe
     .fetch_optional(&mut *tx)
     .await?;
     // Alias menyimpan nama+alamat pelanggan yang sudah digabung agar label lama jatuh ke pelanggan utama.
-    let cocok = match cocok {
-        Some(id) => Some(id),
-        None => sqlx::query_scalar!(
+    let cocok = if cocok.is_some() {
+        cocok
+    } else {
+        sqlx::query_scalar!(
             "SELECT customer_id FROM customer_aliases WHERE name = $1 AND address = $2 FOR SHARE",
             label.recipient_name,
             label.address
         )
         .fetch_optional(&mut *tx)
-        .await?,
+        .await?
     };
     let customer_id = match cocok {
         Some(id) => {
