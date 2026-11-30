@@ -1,9 +1,11 @@
 ---
 import Galat from '../../components/Galat.astro';
+import Peringatan from '../../components/Peringatan.astro';
 import AppShell from '../../layouts/AppShell.astro';
-import { api, ApiRequestError, type CustomerDetail } from '../../lib/api';
+import { api, ApiRequestError, type Customer, type CustomerDetail, type PaginatedCustomers } from '../../lib/api';
 import { rupiah, waktu } from '../../lib/format';
 import { pesanDari, sesudahAksi } from '../../lib/pesan';
+import { ALASAN_KANDIDAT, labelAsal, type DaftarKandidat, type PratinjauGabung } from '../../lib/pelanggan';
 
 const user = Astro.locals.user!;
 const token = Astro.locals.token!;
@@ -12,6 +14,8 @@ const { id } = Astro.params;
 
 let galat: string | null = null;
 let sukses: string | null = null;
+let galatGabung: string | null = null;
+let duplikatForm: string | null = null;
 
 /** Nilai teks form; kosong dikirim `null` agar backend benar-benar mengosongkan kolom dan alamat salah isi bisa dikembalikan ke "belum diisi". */
 function teks(form: FormData, kolom: string): string | null {
@@ -40,13 +44,36 @@ if (Astro.request.method === 'POST') {
     } catch (err) {
       galat = err instanceof ApiRequestError ? err.message : 'Gagal menyimpan pelanggan.';
     }
+  } else if (aksi === 'gabung') {
+    duplikatForm = String(form.get('duplicate_id') ?? '').trim();
+    if (!form.get('yakin')) {
+      galatGabung = 'Centang konfirmasi dulu sebelum menggabungkan.';
+    } else {
+      try {
+        await api(`/customers/${id}/merge`, {
+          method: 'POST',
+          token,
+          body: {
+            duplicate_id: duplikatForm,
+            expected_transactions: Number(form.get('expected_transactions') ?? 0),
+            expected_orders: Number(form.get('expected_orders') ?? 0),
+          },
+        });
+        return Astro.redirect(`/pelanggan/${id}?pesan=gabung`, 303);
+      } catch (err) {
+        galatGabung = err instanceof ApiRequestError ? err.message : 'Gagal menggabungkan pelanggan.';
+      }
+    }
   } else {
     galat = 'Aksi tidak dikenal.';
   }
 }
 
-if (!galat) {
-  sukses = pesanDari(Astro.url, { simpan: 'Data pelanggan disimpan.' });
+if (!galat && !galatGabung) {
+  sukses = pesanDari(Astro.url, {
+    simpan: 'Data pelanggan disimpan.',
+    gabung: 'Pelanggan duplikat sudah digabung ke pelanggan ini.',
+  });
 }
 
 // Dibaca setelah POST agar yang tampil keadaan sesudah perubahan.
@@ -59,6 +86,46 @@ try {
   } else {
     throw err;
   }
+}
+
+const gabungId = duplikatForm ?? (Astro.url.searchParams.get('gabung') ?? '').trim();
+const gabungCari = (Astro.url.searchParams.get('gabung_cari') ?? '').trim().slice(0, 100);
+
+let kandidat: DaftarKandidat['data'] = [];
+let hasilCari: Customer[] = [];
+let pratinjau: PratinjauGabung | null = null;
+
+if (pelanggan) {
+  try {
+    kandidat = (await api<DaftarKandidat>(`/customers/${id}/duplicate-candidates`, { token })).data;
+    if (gabungCari) {
+      const kueri = new URLSearchParams({ search: gabungCari, limit: '10' });
+      const cari = await api<PaginatedCustomers>(`/customers?${kueri}`, { token });
+      hasilCari = cari.data.filter((c) => c.id !== pelanggan!.id);
+    }
+    if (gabungId) {
+      pratinjau = await api<PratinjauGabung>(
+        `/customers/${id}/merge-preview?${new URLSearchParams({ duplicate: gabungId })}`,
+        { token },
+      );
+    }
+  } catch (err) {
+    if (err instanceof ApiRequestError && (err.status === 400 || err.status === 404)) {
+      galatGabung ??= err.message;
+    } else {
+      throw err;
+    }
+  }
+}
+
+function wilayah(c: { district: string | null; city: string | null }): string | null {
+  return [c.district, c.city].filter(Boolean).join(', ') || null;
+}
+
+function ringkasBaris(c: Customer): string {
+  return [c.phone, wilayah(c), labelAsal(c.source), `${c.purchase_count}× · ${rupiah(c.total_spent)}`]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 const METODE: Record<string, string> = {
@@ -255,6 +322,163 @@ const rataRata =
             </section>
           </div>
         </div>
+
+        <section class="kartu sasaran-bagian mt-6" id="gabung">
+          <h2 class="mb-1 text-base font-bold">Gabungkan Duplikat</h2>
+          <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
+            Pelanggan ini yang dipertahankan. Riwayat belanja pelanggan duplikat dipindah ke sini, lalu duplikatnya dihapus.
+          </p>
+
+          <Galat pesan={galatGabung} class="mb-4" />
+
+          <h3 class="mb-2 text-sm font-semibold">Calon duplikat</h3>
+          {kandidat.length === 0 ? (
+            <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">Tidak ada calon duplikat yang terdeteksi.</p>
+          ) : (
+            <ul class="mb-4">
+              {kandidat.map((k) => (
+                <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-garis-lembut)] py-3 last:border-b-0">
+                  <div class="min-w-0 text-sm">
+                    <p class="font-medium">{k.name ?? 'Tanpa nama'}</p>
+                    <p class="text-xs text-[var(--color-teks-lembut)]">{ringkasBaris(k)}</p>
+                    <p class="mt-1 flex flex-wrap gap-1">
+                      {k.reasons.map((r) => (
+                        <span class="lencana-nonaktif">{ALASAN_KANDIDAT[r] ?? r}</span>
+                      ))}
+                    </p>
+                  </div>
+                  <div class="aksi-baris">
+                    <a class="tombol-halus" href={`?${new URLSearchParams({ gabung: k.id })}#gabung`}>
+                      Pratinjau gabung
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3 class="mb-2 text-sm font-semibold">Cari manual</h3>
+          <form method="GET" action="#gabung" class="mb-3 flex flex-wrap items-end gap-3">
+            <div class="isian">
+              <label class="label" for="gabung_cari">Cari pelanggan lain</label>
+              <input
+                class="kolom"
+                id="gabung_cari"
+                name="gabung_cari"
+                maxlength="100"
+                placeholder="Nama atau telepon"
+                value={gabungCari}
+              />
+            </div>
+            <button class="tombol-halus" type="submit">Cari</button>
+          </form>
+          {gabungCari && hasilCari.length === 0 && (
+            <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">Tidak ada pelanggan lain yang cocok.</p>
+          )}
+          {hasilCari.length > 0 && (
+            <ul class="mb-4">
+              {hasilCari.map((c) => (
+                <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-garis-lembut)] py-3 last:border-b-0">
+                  <div class="min-w-0 text-sm">
+                    <p class="font-medium">{c.name ?? 'Tanpa nama'}</p>
+                    <p class="text-xs text-[var(--color-teks-lembut)]">{ringkasBaris(c)}</p>
+                  </div>
+                  <div class="aksi-baris">
+                    <a
+                      class="tombol-halus"
+                      href={`?${new URLSearchParams({ gabung_cari: gabungCari, gabung: c.id })}#gabung`}
+                    >
+                      Pratinjau gabung
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {pratinjau && (
+            <div class="mt-6 border-t border-[var(--color-garis)] pt-4">
+              <h3 class="mb-3 text-sm font-semibold">Pratinjau penggabungan</h3>
+              <div class="overflow-x-auto">
+                <table class="tabel">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Pelanggan ini (utama)</th>
+                      <th>Duplikat</th>
+                      <th>Sesudah digabung</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['Nama', pratinjau.kept.name, pratinjau.duplicate.name, pratinjau.result.name],
+                      ['Telepon', pratinjau.kept.phone, pratinjau.duplicate.phone, pratinjau.result.phone],
+                      ['Email', null, null, pratinjau.result.email],
+                      ['Alamat', pratinjau.kept.address, pratinjau.duplicate.address, pratinjau.result.address],
+                      ['Kecamatan/Kota', wilayah(pratinjau.kept), wilayah(pratinjau.duplicate), wilayah(pratinjau.result)],
+                      [
+                        'Asal',
+                        labelAsal(pratinjau.kept.source),
+                        labelAsal(pratinjau.duplicate.source),
+                        labelAsal(pratinjau.result.source),
+                      ],
+                      [
+                        'Tercatat sejak',
+                        waktu(pratinjau.kept.created_at),
+                        waktu(pratinjau.duplicate.created_at),
+                        waktu(pratinjau.result.created_at),
+                      ],
+                    ].map(([label, a, b, c]) => (
+                      <tr>
+                        <th scope="row" class="text-left font-medium">{label}</th>
+                        <td>{a || '—'}</td>
+                        <td>{b || '—'}</td>
+                        <td class="font-medium">{c || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <p class="mt-3 text-sm">
+                {pratinjau.moves.transactions} transaksi, {pratinjau.moves.voided_transactions} transaksi void,{' '}
+                {pratinjau.moves.orders} pesanan marketplace, dan {pratinjau.moves.aliases} alias dipindah; belanja
+                menjadi {pratinjau.after.purchase_count}× · {rupiah(pratinjau.after.total_spent)}.
+              </p>
+
+              {pratinjau.warnings.length > 0 && (
+                <div class="mt-3 grid gap-2">
+                  {pratinjau.warnings.map((w) => (
+                    <Peringatan>{w}</Peringatan>
+                  ))}
+                </div>
+              )}
+
+              <p class="mt-4 text-sm font-semibold">Duplikat akan dihapus dan penggabungan tidak bisa dibatalkan.</p>
+
+              <form method="POST" action="#gabung" class="mt-3 grid gap-3">
+                <input type="hidden" name="aksi" value="gabung" />
+                <input type="hidden" name="duplicate_id" value={pratinjau.duplicate.id} />
+                <input
+                  type="hidden"
+                  name="expected_transactions"
+                  value={pratinjau.moves.transactions + pratinjau.moves.voided_transactions}
+                />
+                <input type="hidden" name="expected_orders" value={pratinjau.moves.orders} />
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" id="yakin" name="yakin" value="1" required class="mt-1" />
+                  <label for="yakin" class="text-sm">
+                    Saya paham duplikat akan dihapus dan ini tidak bisa dibatalkan
+                  </label>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                  <button class="tombol-bahaya" type="submit">Gabungkan ke {nama}</button>
+                  <a class="tombol-halus" href="?#gabung">Batal</a>
+                </div>
+              </form>
+            </div>
+          )}
+        </section>
       </Fragment>
     )
   }

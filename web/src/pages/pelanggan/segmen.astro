@@ -1,0 +1,249 @@
+---
+import Galat from '../../components/Galat.astro';
+import Paginasi from '../../components/Paginasi.astro';
+import TabPelanggan from '../../components/TabPelanggan.astro';
+import AppShell from '../../layouts/AppShell.astro';
+import { api, ApiRequestError } from '../../lib/api';
+import { rupiah } from '../../lib/format';
+import { bacaSaringan } from '../../lib/laporan';
+import {
+  ASAL,
+  SEGMEN,
+  URUT_SEGMEN,
+  bacaKanal,
+  kueriTabPelanggan,
+  labelAsal,
+  type KodeSegmen,
+  type SegmenPelanggan,
+} from '../../lib/pelanggan';
+
+const user = Astro.locals.user!;
+const token = Astro.locals.token!;
+const params = Astro.url.searchParams;
+
+const saringan = bacaSaringan(Astro.url);
+const kanal = bacaKanal(Astro.url);
+const kueriTab = kueriTabPelanggan(saringan, kanal);
+
+const segmenParam = params.get('segmen') ?? '';
+const segmen = (SEGMEN.find((s) => s.nilai === segmenParam)?.nilai ?? '') as KodeSegmen | '';
+const asalParam = params.get('asal') ?? '';
+const asal = ASAL.some((a) => a.nilai === asalParam) ? asalParam : '';
+const cari = (params.get('cari') ?? '').trim().slice(0, 100);
+const urutParam = params.get('urut') ?? '';
+const urut = URUT_SEGMEN.some((u) => u.nilai === urutParam) ? urutParam : 'nilai';
+const PER_HALAMAN = [25, 50, 100];
+const limit = PER_HALAMAN.includes(Number(params.get('per'))) ? Number(params.get('per')) : 25;
+const halaman = Math.max(1, Math.floor(Number(params.get('halaman'))) || 1);
+
+const kueri = new URLSearchParams({ sort: urut, page: String(halaman), limit: String(limit) });
+if (segmen) kueri.set('segment', segmen);
+if (asal) kueri.set('source', asal);
+if (cari) kueri.set('search', cari);
+
+let galat: string | null = null;
+let hasil: SegmenPelanggan | null = null;
+try {
+  hasil = await api<SegmenPelanggan>(`/reports/customers/segments?${kueri}`, { token });
+} catch (err) {
+  galat = err instanceof ApiRequestError ? err.message : 'Gagal memuat segmen pelanggan.';
+}
+
+const hitung = hasil?.counts ?? [];
+const jumlahSemua = hitung.reduce((j, c) => j + c.customer_count, 0);
+const jumlahDari = (kode: string): number => hitung.find((c) => c.segment === kode)?.customer_count ?? 0;
+const terpilih = SEGMEN.find((s) => s.nilai === segmen) ?? null;
+
+const total = hasil?.total ?? 0;
+const baris = hasil?.data ?? [];
+const halamanTerakhir = Math.max(1, Math.ceil(total / limit));
+const dari = total === 0 ? 0 : ((hasil?.page ?? 1) - 1) * limit + 1;
+const sampai = Math.min((hasil?.page ?? 1) * limit, total);
+
+/** Tautan dengan saringan segmen ini; `ganti` menimpa nilai tertentu, dan halaman hanya dibawa bila diminta. */
+function tautan(ganti: { segmen?: string; halaman?: number } = {}): string {
+  const p = new URLSearchParams(kueriTab);
+  const s = ganti.segmen ?? segmen;
+  if (s) p.set('segmen', s);
+  if (asal) p.set('asal', asal);
+  if (cari) p.set('cari', cari);
+  if (urut !== 'nilai') p.set('urut', urut);
+  if (limit !== 25) p.set('per', String(limit));
+  if (ganti.halaman && ganti.halaman !== 1) p.set('halaman', String(ganti.halaman));
+  const q = p.toString();
+  return q ? `/pelanggan/segmen?${q}` : '/pelanggan/segmen';
+}
+
+function terakhirBelanja(hari: number | null): string {
+  if (hari === null) return '—';
+  return hari === 0 ? 'hari ini' : `${hari} hari lalu`;
+}
+
+const lencanaSegmen = (kode: string): string => SEGMEN.find((s) => s.nilai === kode)?.lencana ?? 'lencana-nonaktif';
+const labelSegmen = (kode: string): string => SEGMEN.find((s) => s.nilai === kode)?.label ?? kode;
+
+const bawaan = ['periode', 'dari', 'sampai', 'kanal'].filter((k) => params.get(k));
+---
+
+<AppShell judul="Pelanggan · Segmen" user={user}>
+  <TabPelanggan kueri={kueriTab} />
+  <Galat pesan={galat} class="mb-4" />
+
+  {
+    hasil && (
+      <>
+        <nav aria-label="Segmen" class="mb-4 flex flex-wrap gap-2">
+          <a
+            href={tautan({ segmen: '' })}
+            class={segmen === '' ? 'pil pil-aktif' : 'pil pil-diam'}
+            aria-current={segmen === '' ? 'page' : undefined}
+          >
+            Semua ({jumlahSemua})
+          </a>
+          {SEGMEN.map((s) => (
+            <a
+              href={tautan({ segmen: s.nilai })}
+              class={segmen === s.nilai ? 'pil pil-aktif' : 'pil pil-diam'}
+              aria-current={segmen === s.nilai ? 'page' : undefined}
+            >
+              {s.label} ({jumlahDari(s.nilai)})
+            </a>
+          ))}
+        </nav>
+
+        <div class="kartu mb-5 text-sm">
+          {terpilih ? (
+            <>
+              <p class="font-semibold">{terpilih.label}</p>
+              <p class="mt-1 text-[var(--color-teks-lembut)]">{terpilih.aturan(hasil.thresholds)}.</p>
+              <p class="mt-1">Saran: {terpilih.saran}</p>
+            </>
+          ) : (
+            <ul class="grid gap-1">
+              {SEGMEN.map((s) => (
+                <li>
+                  <span class="font-semibold">{s.label}</span>
+                  <span class="text-[var(--color-teks-lembut)]"> — {s.aturan(hasil.thresholds)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p class="mt-2 text-xs text-[var(--color-teks-lembut)]">
+            Potret per {hasil.as_of}, semua kanal; belanja dihitung per hari belanja.
+          </p>
+        </div>
+      </>
+    )
+  }
+
+  <form method="GET" class="kartu mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_14rem_7rem_7rem]">
+    {segmen && <input type="hidden" name="segmen" value={segmen} />}
+    {bawaan.map((k) => <input type="hidden" name={k} value={params.get(k) ?? ''} />)}
+
+    <div>
+      <label class="label" for="cari">Cari</label>
+      <input
+        class="kolom"
+        id="cari"
+        type="search"
+        name="cari"
+        value={cari}
+        maxlength="100"
+        placeholder="Cari nama atau nomor telepon..."
+      />
+    </div>
+
+    <div>
+      <label class="label" for="asal">Asal</label>
+      <select class="kolom" id="asal" name="asal">
+        <option value="" selected={!asal}>Semua Asal</option>
+        {ASAL.map((a) => <option value={a.nilai} selected={asal === a.nilai}>{a.label}</option>)}
+      </select>
+    </div>
+
+    <div>
+      <label class="label" for="urut">Urutkan</label>
+      <select class="kolom" id="urut" name="urut">
+        {URUT_SEGMEN.map((u) => <option value={u.nilai} selected={urut === u.nilai}>{u.label}</option>)}
+      </select>
+    </div>
+
+    <div>
+      <label class="label" for="per">Per Halaman</label>
+      <select class="kolom" id="per" name="per">
+        {PER_HALAMAN.map((n) => <option value={n} selected={limit === n}>{n}</option>)}
+      </select>
+    </div>
+
+    <div class="flex items-start">
+      <button class="tombol-halus mt-6" type="submit">Terapkan</button>
+    </div>
+  </form>
+
+  <div id="daftar-segmen" data-daftar>
+    <div class="kartu-rapat overflow-x-auto">
+      <table class="tabel tabel-kartu md:min-w-[64rem]">
+        <thead>
+          <tr>
+            <th>Nama</th>
+            <th>Wilayah</th>
+            <th>Asal</th>
+            <th>Terakhir Belanja</th>
+            <th class="text-right">Hari Belanja 90 Hari</th>
+            <th class="text-right">Omzet 90 Hari</th>
+            <th class="text-right">Total Omzet</th>
+            <th>Segmen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            baris.map((c) => (
+              <tr>
+                <td data-judul>
+                  <a class="font-medium hover:underline" href={`/pelanggan/${c.id}`}>
+                    {c.name ?? 'Tanpa nama'}
+                  </a>
+                </td>
+                <td data-label="Wilayah" class="text-xs text-[var(--color-teks-lembut)]">
+                  {[c.district, c.city].filter(Boolean).join(', ') || '—'}
+                </td>
+                <td data-label="Asal">
+                  <span class={c.source === 'marketplace' ? 'lencana-berjalan' : 'lencana-nonaktif'}>
+                    {labelAsal(c.source)}
+                  </span>
+                </td>
+                <td data-label="Terakhir Belanja" class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]">
+                  {terakhirBelanja(c.days_since_last)}
+                </td>
+                <td data-label="Hari Belanja 90 Hari" class="sel-angka">{c.purchase_days_window}</td>
+                <td data-label="Omzet 90 Hari" class="sel-angka">{rupiah(c.revenue_window)}</td>
+                <td data-label="Total Omzet" class="sel-angka">{rupiah(c.revenue_total)}</td>
+                <td data-label="Segmen">
+                  <span class={lencanaSegmen(c.segment)}>{labelSegmen(c.segment)}</span>
+                </td>
+              </tr>
+            ))
+          }
+          {
+            hasil && baris.length === 0 && (
+              <tr>
+                <td colspan="8" class="py-12 text-center text-[var(--color-teks-lembut)]">
+                  {cari ? `Tidak ada pelanggan yang cocok dengan "${cari}".` : 'Belum ada pelanggan di segmen ini.'}
+                </td>
+              </tr>
+            )
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+      <p class="text-[var(--color-teks-lembut)]">
+        Menampilkan <span class="tabular-nums">{dari}–{sampai}</span> dari
+        <span class="tabular-nums"> {total}</span> pelanggan
+      </p>
+
+      <Paginasi halaman={hasil?.page ?? 1} {halamanTerakhir} tautan={(ke) => tautan({ halaman: ke })} />
+    </div>
+  </div>
+</AppShell>

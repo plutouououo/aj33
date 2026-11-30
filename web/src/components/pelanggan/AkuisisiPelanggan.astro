@@ -1,0 +1,83 @@
+---
+import { labelButir } from '../../lib/laporan';
+import type { TrenAkuisisi } from '../../lib/pelanggan';
+
+interface Props {
+  tren: TrenAkuisisi;
+  label: string;
+}
+
+const { tren, label } = Astro.props;
+
+const butir = tren.granularity;
+const titik = tren.points;
+const NAMA_BUTIR = { hour: 'per jam', day: 'per hari', month: 'per bulan' } as const;
+
+const totalBaru = titik.reduce((j, t) => j + t.new_customers, 0);
+const totalKembali = titik.reduce((j, t) => j + t.returning_customers, 0);
+const puncak = Math.max(1, ...titik.map((t) => Math.max(t.new_customers, t.returning_customers)));
+const langkahLabel = Math.max(1, Math.ceil(titik.length / 12));
+
+function labelSumbu(start: string, i: number): string {
+  if (butir !== 'month' || i === 0 || start.slice(5, 7) === '01') return labelButir(start, butir);
+  return labelButir(start, butir).slice(0, 3);
+}
+
+function tinggi(nilai: number): string {
+  if (nilai <= 0) return '0%';
+  return `${Math.max(2, (nilai / puncak) * 100)}%`;
+}
+---
+
+<section class="kartu mb-6">
+  <h2 class="mb-1 text-base font-bold">Pelanggan Baru dan Kembali</h2>
+  <p class="mb-5 text-xs text-[var(--color-teks-lembut)]">{label} · {NAMA_BUTIR[butir]}</p>
+
+  {
+    totalBaru + totalKembali === 0 ? (
+      <p class="text-sm text-[var(--color-teks-lembut)]">Belum ada pelanggan tercatat yang belanja pada periode ini.</p>
+    ) : (
+      <>
+        {/* Grafik batang tanpa JavaScript: tinggi dihitung saat render; lebih dari 31 batang boleh digeser mendatar. */}
+        <div class="overflow-x-auto">
+          <div class="flex h-48 items-end gap-1" style={titik.length > 31 ? `min-width:${titik.length * 1.25}rem` : undefined}>
+            {titik.map((t, i) => (
+              <div
+                class="flex h-full min-w-0 flex-1 flex-col justify-end gap-1.5"
+                title={`${labelButir(t.start, butir, true)}: ${t.new_customers} baru, ${t.returning_customers} kembali`}
+              >
+                <div class="flex h-full items-end justify-center gap-px">
+                  <div class="w-2/5 max-w-4 rounded-t bg-merah-600" style={`height:${tinggi(t.new_customers)}`} />
+                  <div class="w-2/5 max-w-4 rounded-t bg-merah-300" style={`height:${tinggi(t.returning_customers)}`} />
+                </div>
+                <span
+                  class:list={[
+                    'flex h-4 whitespace-nowrap text-[0.6875rem] text-[var(--color-teks-lembut)]',
+                    i === 0 ? 'justify-start' : i === titik.length - 1 ? 'justify-end' : 'justify-center',
+                    (i / langkahLabel) % 2 === 1 && 'max-sm:invisible',
+                  ]}
+                >
+                  {i % langkahLabel === 0 ? labelSumbu(t.start, i) : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <p class="mt-4 flex flex-wrap gap-4 text-xs text-[var(--color-teks-lembut)]">
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-sm bg-merah-600" />
+            Baru (batang kiri): {totalBaru}
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-sm bg-merah-300" />
+            Kembali (batang kanan): {totalKembali}
+          </span>
+        </p>
+        <p class="mt-2 text-xs text-[var(--color-teks-lembut)]">
+          Baru = belanja pertamanya jatuh di butir itu; kembali = sudah pernah belanja sebelum butir itu. Satu pelanggan bisa terhitung di beberapa butir.
+        </p>
+      </>
+    )
+  }
+</section>

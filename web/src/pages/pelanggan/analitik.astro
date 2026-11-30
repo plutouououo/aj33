@@ -1,0 +1,361 @@
+---
+import AkuisisiPelanggan from '../../components/pelanggan/AkuisisiPelanggan.astro';
+import JarakBeli from '../../components/pelanggan/JarakBeli.astro';
+import KohortPelanggan from '../../components/pelanggan/KohortPelanggan.astro';
+import PetaWaktu from '../../components/pelanggan/PetaWaktu.astro';
+import Peringatan from '../../components/Peringatan.astro';
+import SaringanPeriode from '../../components/SaringanPeriode.astro';
+import TabPelanggan from '../../components/TabPelanggan.astro';
+import AppShell from '../../layouts/AppShell.astro';
+import { api } from '../../lib/api';
+import { hitungTren, labelTren, rupiah } from '../../lib/format';
+import { bacaSaringan, labelKanal, labelPeriode } from '../../lib/laporan';
+import {
+  KANAL_PELANGGAN,
+  bacaKanal,
+  bacaKota,
+  kueriApiAnalitik,
+  kueriTabPelanggan,
+  persen,
+  type AnalitikPelanggan,
+} from '../../lib/pelanggan';
+
+const user = Astro.locals.user!;
+const token = Astro.locals.token!;
+
+const saringan = bacaSaringan(Astro.url);
+const kanal = bacaKanal(Astro.url);
+const kota = bacaKota(Astro.url);
+
+const a = await api<AnalitikPelanggan>(`/reports/customers?${kueriApiAnalitik(saringan, kanal, kota)}`, { token });
+
+const { summary, previous_summary, lifetime, channels, regions, favorite_products } = a;
+const label = labelPeriode(saringan);
+const kueriTab = kueriTabPelanggan(saringan, kanal);
+
+/** Tautan GET ke halaman ini dengan saringan tetap terbawa dan `kota` bila diberikan. */
+function tautanWilayah(namaKota: string | null, jangkar = '#wilayah'): string {
+  const q = new URLSearchParams(kueriTab);
+  if (namaKota) q.set('kota', namaKota);
+  const s = q.toString();
+  return `/pelanggan/analitik${s ? `?${s}` : ''}${jangkar}`;
+}
+
+function bagi(pembilang: number, penyebut: number): number {
+  return penyebut > 0 ? pembilang / penyebut : 0;
+}
+
+const aov = bagi(summary.revenue, summary.transaction_count);
+const aovTercatat = bagi(summary.identified_revenue, summary.identified_transaction_count);
+const nilaiPelanggan = bagi(lifetime.revenue, lifetime.customer_count);
+const labaPelanggan = bagi(lifetime.gross_profit, lifetime.customer_count);
+const adaTransaksi = summary.transaction_count > 0;
+const tanpaIdentitas = adaTransaksi && summary.identified_transaction_count === 0;
+const cakupanRendah =
+  adaTransaksi && summary.identified_transaction_count > 0 && summary.identified_transaction_count * 2 < summary.transaction_count;
+
+const trenBaru = hitungTren(summary.new_customers, previous_summary?.new_customers);
+
+const omzetKanal = channels.reduce((j, k) => j + k.revenue, 0);
+const puncakWilayah = Math.max(1, ...regions.map((r) => r.revenue));
+
+const IKON = {
+  orang: 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z',
+  tambah: 'M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM3 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 019.374 21c-2.331 0-4.512-.645-6.374-1.766z',
+  struk: 'M9 12h6m-6 3.75h6M10.5 3H8.25A2.25 2.25 0 006 5.25v13.5A2.25 2.25 0 008.25 21h7.5A2.25 2.25 0 0018 18.75V8.25L12.75 3H10.5zm0 0v4.5a1.5 1.5 0 001.5 1.5h4.5',
+  ulang: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99',
+  bintang: 'M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z',
+  tanda: 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+};
+---
+
+<AppShell judul="Pelanggan · Analitik" user={user}>
+  <TabPelanggan kueri={kueriTab} />
+
+  <SaringanPeriode saringan={saringan} aktifTambahan={kanal ? 1 : 0}>
+    <div>
+      <label class="label" for="kanal">Kanal</label>
+      <select class="kolom" id="kanal" name="kanal">
+        <option value="" selected={!kanal}>Semua Kanal</option>
+        {KANAL_PELANGGAN.map((k) => (
+          <option value={k.nilai} selected={kanal === k.nilai}>{k.label}</option>
+        ))}
+      </select>
+    </div>
+    {kota && <input type="hidden" name="kota" value={kota} />}
+  </SaringanPeriode>
+
+  {
+    tanpaIdentitas && (
+      <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
+        Belum ada transaksi yang mencatat pelanggan. Pilih pelanggan di kasir agar beli ulang dan nilai pelanggan bisa dihitung.
+      </p>
+    )
+  }
+
+  <div class="ringkasan mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+    <div class="kartu-angka bg-merah-600 text-white">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={IKON.orang} />
+        </svg>
+      </span>
+      <span class="kartu-angka-label !text-white/80">Total Pelanggan</span>
+      <span class="kartu-angka-nilai">{summary.customer_total}</span>
+      <span class="kartu-angka-bantu !text-white/70">aktif {summary.active_customers} · baru {summary.new_customers} · {label}</span>
+    </div>
+
+    <div class="kartu-angka">
+      <div class="flex items-start justify-between gap-2">
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={IKON.tambah} />
+          </svg>
+        </span>
+        {trenBaru && <span class={`lencana-${trenBaru.arah}`}>{labelTren(trenBaru)}</span>}
+      </div>
+      <span class="kartu-angka-label">Pelanggan Baru</span>
+      <span class="kartu-angka-nilai">{summary.new_customers}</span>
+      <span class="kartu-angka-bantu">Belanja pertamanya jatuh di {label}</span>
+    </div>
+
+    <div class="kartu-angka">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={IKON.struk} />
+        </svg>
+      </span>
+      <span class="kartu-angka-label">Rata-rata per Order (AOV)</span>
+      <span class="kartu-angka-nilai">{adaTransaksi ? rupiah(aov) : '—'}</span>
+      <span class="kartu-angka-bantu">
+        pelanggan tercatat {summary.identified_transaction_count > 0 ? rupiah(aovTercatat) : '—'}
+      </span>
+    </div>
+
+    <div class="kartu-angka">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={IKON.ulang} />
+        </svg>
+      </span>
+      <span class="kartu-angka-label">Tingkat Beli Ulang</span>
+      <span class="kartu-angka-nilai">{persen(summary.repeat_customers, summary.active_customers)}</span>
+      <span class="kartu-angka-bantu">{summary.repeat_customers} dari {summary.active_customers} pelanggan aktif</span>
+    </div>
+
+    <div class="kartu-angka">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={IKON.bintang} />
+        </svg>
+      </span>
+      <span class="kartu-angka-label">Nilai Pelanggan</span>
+      <span class="kartu-angka-nilai">{lifetime.customer_count > 0 ? rupiah(nilaiPelanggan) : '—'}</span>
+      <span class="kartu-angka-bantu">
+        laba kotor {lifetime.customer_count > 0 ? rupiah(labaPelanggan) : '—'}/pelanggan · historis, bukan prediksi
+      </span>
+    </div>
+
+    <div class="kartu-angka">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={IKON.tanda} />
+        </svg>
+      </span>
+      <span class="kartu-angka-label">Cakupan Identitas</span>
+      <span class="kartu-angka-nilai">{persen(summary.identified_transaction_count, summary.transaction_count)}</span>
+      <span class="kartu-angka-bantu">{persen(summary.identified_revenue, summary.revenue)} omzet punya nama pelanggan</span>
+    </div>
+  </div>
+
+  {
+    lifetime.items_without_cost > 0 && (
+      <Peringatan class="mb-4">
+        Laba kotor per pelanggan adalah batas atas karena ada batch tanpa harga beli ({lifetime.items_without_cost} baris penjualan).
+      </Peringatan>
+    )
+  }
+  {
+    cakupanRendah && (
+      <Peringatan class="mb-6">
+        Angka beli ulang dan nilai pelanggan hanya mewakili {persen(summary.identified_transaction_count, summary.transaction_count, 0)} transaksi; pilih pelanggan di kasir supaya lebih lengkap.
+      </Peringatan>
+    )
+  }
+
+  <section class="kartu-rapat mb-6 overflow-x-auto">
+    <div class="border-b border-[var(--color-garis)] px-5 py-4">
+      <h2 class="text-base font-bold">Performa Kanal</h2>
+      <p class="text-xs text-[var(--color-teks-lembut)]">{label} · semua kanal, tidak ikut saringan kanal</p>
+    </div>
+    <table class="tabel tabel-kartu">
+      <thead>
+        <tr>
+          <th>Kanal</th>
+          <th class="text-right">Order</th>
+          <th class="text-right">Omzet</th>
+          <th class="text-right">AOV</th>
+          <th class="text-right">Pelanggan Aktif</th>
+          <th class="text-right">Baru</th>
+          <th class="text-right">Beli Ulang</th>
+          <th class="text-right">Cakupan Identitas</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          channels.map((k) => (
+            <tr>
+              <td data-judul class="font-medium">{labelKanal(k.channel)}</td>
+              <td data-label="Order" class="sel-angka">{k.transaction_count}</td>
+              <td data-label="Omzet" class="sel-angka">{rupiah(k.revenue)}</td>
+              <td data-label="AOV" class="sel-angka">{k.transaction_count > 0 ? rupiah(bagi(k.revenue, k.transaction_count)) : '—'}</td>
+              <td data-label="Pelanggan Aktif" class="sel-angka">{k.active_customers}</td>
+              <td data-label="Baru" class="sel-angka">{k.new_customers}</td>
+              <td data-label="Beli Ulang" class="sel-angka">{k.repeat_customers}</td>
+              <td data-label="Cakupan Identitas" class="sel-angka">{persen(k.identified_transaction_count, k.transaction_count)}</td>
+            </tr>
+          ))
+        }
+        {
+          channels.length === 0 && (
+            <tr>
+              <td colspan="8" class="py-12 text-center text-[var(--color-teks-lembut)]">Belum ada transaksi pada periode ini.</td>
+            </tr>
+          )
+        }
+      </tbody>
+    </table>
+    {
+      omzetKanal > 0 && (
+        <div class="border-t border-[var(--color-garis)] px-5 py-4">
+          <p class="mb-3 text-xs font-semibold text-[var(--color-teks-lembut)]">Bagian omzet per kanal</p>
+          <ul class="space-y-3">
+            {channels.map((k) => {
+              const bagian = (k.revenue / omzetKanal) * 100;
+              return (
+                <li>
+                  <div class="flex items-baseline justify-between gap-4 text-sm">
+                    <span class="min-w-0 truncate font-medium">{labelKanal(k.channel)}</span>
+                    <span class="shrink-0 tabular-nums">
+                      {rupiah(k.revenue)}
+                      <span class="ml-2 text-xs text-[var(--color-teks-lembut)]">{bagian.toFixed(0)}%</span>
+                    </span>
+                  </div>
+                  <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
+                    <div class="h-full rounded-full bg-merah-600" style={`width:${bagian}%`} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )
+    }
+  </section>
+
+  <AkuisisiPelanggan tren={a.acquisition} label={label} />
+
+  <div class="grid gap-x-4 lg:grid-cols-2">
+    <PetaWaktu sel={a.time_cells} kanal={kanal} label={label} />
+    <JarakBeli jarak={a.gaps} label={label} />
+  </div>
+
+  <KohortPelanggan kohort={a.cohorts} />
+
+  <section class="kartu mb-6 sasaran-bagian" id="wilayah">
+    <h2 class="mb-1 text-base font-bold">Sebaran Wilayah</h2>
+    <p class="mb-4 text-xs text-[var(--color-teks-lembut)]">
+      {label} · {a.region_count} wilayah · hanya pelanggan tercatat
+    </p>
+
+    {
+      a.region_level === 'district' && (
+        <nav class="remah" aria-label="Wilayah">
+          <a href={tautanWilayah(null)}>Semua kota</a>
+          <span aria-hidden="true">›</span>
+          <span aria-current="page">{kota}</span>
+        </nav>
+      )
+    }
+
+    {
+      regions.length === 0 ? (
+        <p class="py-8 text-center text-sm text-[var(--color-teks-lembut)]">Belum ada pelanggan dengan transaksi pada periode ini.</p>
+      ) : (
+        <ul class="space-y-4">
+          {regions.map((r) => {
+            const lebar = (r.revenue / puncakWilayah) * 100;
+            return (
+              <li>
+                <div class="flex items-baseline justify-between gap-4 text-sm">
+                  <span class="min-w-0 truncate font-medium">
+                    {r.name === null ? (
+                      <span class="text-[var(--color-teks-lembut)]">Tanpa wilayah</span>
+                    ) : a.region_level === 'city' ? (
+                      <a class="hover:underline" href={tautanWilayah(r.name)}>{r.name}</a>
+                    ) : (
+                      r.name
+                    )}
+                  </span>
+                  <span class="shrink-0 tabular-nums">{rupiah(r.revenue)}</span>
+                </div>
+                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
+                  <div class="h-full rounded-full bg-merah-600" style={`width:${Math.max(1, lebar)}%`} />
+                </div>
+                <p class="mt-1 text-xs text-[var(--color-teks-lembut)]">
+                  {r.customer_count} pelanggan · {r.transaction_count} order
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+
+  <section class="kartu-rapat mb-6 overflow-x-auto">
+    <div class="border-b border-[var(--color-garis)] px-5 py-4">
+      <h2 class="text-base font-bold">Produk Favorit Pelanggan</h2>
+      <p class="text-xs text-[var(--color-teks-lembut)]">{label} · hanya transaksi dengan pelanggan tercatat</p>
+    </div>
+    <table class="tabel tabel-kartu">
+      <thead>
+        <tr>
+          <th>Produk</th>
+          <th class="text-right">Pelanggan</th>
+          <th class="text-right">% dari Aktif</th>
+          <th class="text-right">Pack</th>
+          <th class="text-right">Omzet</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          favorite_products.map((p) => (
+            <tr>
+              <td data-judul>
+                {p.product_id ? (
+                  <a class="font-medium hover:underline" href={`/produk/${p.product_id}`}>{p.name}</a>
+                ) : (
+                  <span class="font-medium">{p.name}</span>
+                )}
+              </td>
+              <td data-label="Pelanggan" class="sel-angka">{p.customer_count}</td>
+              <td data-label="% dari Aktif" class="sel-angka">{persen(p.customer_count, summary.active_customers, 0)}</td>
+              <td data-label="Pack" class="sel-angka">{p.qty}</td>
+              <td data-label="Omzet" class="sel-angka">{rupiah(p.revenue)}</td>
+            </tr>
+          ))
+        }
+        {
+          favorite_products.length === 0 && (
+            <tr>
+              <td colspan="5" class="py-12 text-center text-[var(--color-teks-lembut)]">
+                Belum ada pembelian pelanggan tercatat pada periode ini.
+              </td>
+            </tr>
+          )
+        }
+      </tbody>
+    </table>
+  </section>
+</AppShell>

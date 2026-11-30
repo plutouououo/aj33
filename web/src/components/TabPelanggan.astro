@@ -1,0 +1,32 @@
+---
+/** Tab bagian pelanggan berupa tautan biasa (jalan tanpa JS) yang membawa periode dan kanal aktif lewat `kueri`. */
+interface Props {
+  kueri: string;
+}
+
+const { kueri } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+
+const TAB = [
+  { href: '/pelanggan', label: 'Daftar' },
+  { href: '/pelanggan/analitik', label: 'Analitik' },
+  { href: '/pelanggan/segmen', label: 'Segmen' },
+];
+---
+
+<nav aria-label="Bagian pelanggan" class="mb-5 flex gap-1 overflow-x-auto print:hidden">
+  {
+    TAB.map((t) => {
+      const aktif = path === t.href;
+      return (
+        <a
+          href={kueri ? `${t.href}?${kueri}` : t.href}
+          aria-current={aktif ? 'page' : undefined}
+          class={aktif ? 'nav-tautan-aktif whitespace-nowrap' : 'nav-tautan whitespace-nowrap'}
+        >
+          {t.label}
+        </a>
+      );
+    })
+  }
+</nav>
