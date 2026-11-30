@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH kelompok AS (\n            SELECT CASE WHEN $4::text IS NULL THEN NULLIF(upper(btrim(c.city)), '')\n                        ELSE NULLIF(upper(btrim(c.district)), '') END AS nama,\n                   COUNT(DISTINCT t.customer_id) AS pelanggan,\n                   COUNT(*) AS transaksi,\n                   COALESCE(SUM(t.subtotal - t.discount_amount), 0) AS omzet\n            FROM transactions t\n            JOIN customers c ON c.id = t.customer_id\n            WHERE t.status = 'completed'\n              AND ($1::date IS NULL\n                   OR t.created_at >= $1::date::timestamp AT TIME ZONE 'Asia/Jakarta')\n              AND ($2::date IS NULL\n                   OR t.created_at < ($2::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')\n              AND ($3::text IS NULL OR t.sales_channel = $3)\n              AND ($4::text IS NULL OR upper(btrim(c.city)) = upper(btrim($4)))\n            GROUP BY 1\n        )\n        SELECT nama AS name,\n               pelanggan AS \"customer_count!\",\n               transaksi AS \"transaction_count!\",\n               omzet AS \"revenue!\",\n               COUNT(*) OVER () AS \"total!\"\n        FROM kelompok\n        ORDER BY omzet DESC, nama NULLS LAST\n        LIMIT $5\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "customer_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "transaction_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "revenue!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 4,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e80a0c0dff26565fda97bf6a5446421e74307bb935c07e0de5514bacb2071bd3"
+}

@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH norm AS (\n            SELECT c.id, c.name, c.city, c.district,\n                   NULLIF(btrim(c.address), '') AS alamat,\n                   NULLIF(lower(btrim(c.name)), '') AS nama_norm,\n                   NULLIF(regexp_replace(regexp_replace(COALESCE(c.phone, ''), '\\D', '', 'g'), '^62', '0'), '') AS telp\n            FROM customers c\n        ),\n        cek AS (\n            SELECT o.id,\n                   (o.telp IS NOT NULL AND o.telp = me.telp) AS telepon_sama,\n                   (o.nama_norm IS NOT NULL AND o.nama_norm = me.nama_norm) AS nama_sama,\n                   (o.nama_norm IS DISTINCT FROM me.nama_norm\n                    AND o.name IS NOT NULL AND me.name IS NOT NULL\n                    AND similarity(o.name, me.name) >= 0.5\n                    AND ((o.city IS NOT NULL AND lower(btrim(o.city)) = lower(btrim(me.city)))\n                         OR (o.district IS NOT NULL AND lower(btrim(o.district)) = lower(btrim(me.district)))\n                         OR (o.alamat IS NOT NULL AND o.alamat = me.alamat))) AS nama_mirip,\n                   (o.alamat IS NOT NULL AND o.alamat = me.alamat) AS alamat_sama,\n                   COALESCE(similarity(o.name, me.name), 0) AS kemiripan\n            FROM norm o\n            CROSS JOIN (SELECT * FROM norm WHERE id = $1) me\n            WHERE o.id <> $1\n        )\n        SELECT id AS \"id!\",\n               COALESCE(telepon_sama, false) AS \"telepon_sama!\",\n               COALESCE(nama_sama, false) AS \"nama_sama!\",\n               COALESCE(nama_mirip, false) AS \"nama_mirip!\",\n               COALESCE(alamat_sama, false) AS \"alamat_sama!\"\n        FROM cek\n        WHERE telepon_sama OR nama_sama OR nama_mirip OR alamat_sama\n        ORDER BY telepon_sama DESC,\n                 (telepon_sama::int + nama_sama::int + nama_mirip::int + alamat_sama::int) DESC,\n                 kemiripan DESC, id\n        LIMIT $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "telepon_sama!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama_sama!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "nama_mirip!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "alamat_sama!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0761b3fd93e1f457abdbe7e25d5ae5168376d68e6cad593af77aa1590a74ed21"
+}

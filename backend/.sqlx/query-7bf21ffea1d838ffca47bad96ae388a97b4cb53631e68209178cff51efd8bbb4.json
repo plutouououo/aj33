@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE customer_aliases SET customer_id = $1 WHERE customer_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7bf21ffea1d838ffca47bad96ae388a97b4cb53631e68209178cff51efd8bbb4"
+}

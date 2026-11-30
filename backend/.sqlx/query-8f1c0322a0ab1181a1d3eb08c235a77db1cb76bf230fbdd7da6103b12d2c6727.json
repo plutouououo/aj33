@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            (SELECT count(*) FROM transactions WHERE customer_id = $1 AND status = 'completed') AS \"transactions!\",\n            (SELECT count(*) FROM transactions WHERE customer_id = $1 AND status = 'voided') AS \"voided_transactions!\",\n            (SELECT count(*) FROM external_orders WHERE customer_id = $1) AS \"orders!\",\n            (SELECT count(*) FROM customer_aliases WHERE customer_id = $1) AS \"aliases!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "transactions!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "voided_transactions!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "orders!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "aliases!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8f1c0322a0ab1181a1d3eb08c235a77db1cb76bf230fbdd7da6103b12d2c6727"
+}

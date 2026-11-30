@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH hari AS (\n            SELECT t.customer_id, (t.created_at AT TIME ZONE 'Asia/Jakarta')::date AS tgl\n            FROM transactions t\n            WHERE t.status = 'completed' AND t.customer_id IS NOT NULL\n              AND ($1::text IS NULL OR t.sales_channel = $1)\n              AND ($3::date IS NULL OR t.created_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')\n            GROUP BY 1, 2\n        ),\n        jeda AS (\n            SELECT tgl, tgl - lag(tgl) OVER (PARTITION BY customer_id ORDER BY tgl) AS hari_jeda\n            FROM hari\n        ),\n        terpilih AS (\n            SELECT hari_jeda FROM jeda\n            WHERE hari_jeda IS NOT NULL AND ($2::date IS NULL OR tgl >= $2::date)\n        )\n        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY hari_jeda::float8) AS median,\n               count(*) AS \"sampel!\",\n               count(*) FILTER (WHERE hari_jeda BETWEEN 1 AND 7)   AS \"k1!\",\n               count(*) FILTER (WHERE hari_jeda BETWEEN 8 AND 14)  AS \"k2!\",\n               count(*) FILTER (WHERE hari_jeda BETWEEN 15 AND 30) AS \"k3!\",\n               count(*) FILTER (WHERE hari_jeda BETWEEN 31 AND 60) AS \"k4!\",\n               count(*) FILTER (WHERE hari_jeda BETWEEN 61 AND 90) AS \"k5!\",\n               count(*) FILTER (WHERE hari_jeda >= 91)             AS \"k6!\"\n        FROM terpilih\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "median",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "sampel!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "k1!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "k2!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "k3!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "k4!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "k5!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "k6!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2de534c068349938e6fbc752672313f9f14caf776488ed25a484821745ef1856"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO customer_aliases (customer_id, name, address)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (name, address) DO UPDATE SET customer_id = EXCLUDED.customer_id\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ede884f2785f7b66253bb910af57d8d64c343789f04f41b763a13449b24a9d3f"
+}

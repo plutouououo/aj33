@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(SUM(ABS(sa.change_qty) * COALESCE(pb.purchase_price, p.cost_price, 0)), 0) AS \"cogs!\",\n               COUNT(*) FILTER (WHERE COALESCE(pb.purchase_price, p.cost_price) IS NULL) AS \"tanpa_pokok!\"\n        FROM stock_adjustments sa\n        JOIN transactions t ON t.id = sa.reference_id\n        LEFT JOIN product_batches pb ON pb.id = sa.batch_id\n        LEFT JOIN products p ON p.id = sa.product_id\n        WHERE sa.reason = 'sale' AND sa.change_qty < 0 AND sa.reference_type = 'transaction'\n          AND t.status = 'completed' AND t.customer_id IS NOT NULL\n          AND ($1::text IS NULL OR t.sales_channel = $1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cogs!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 1,
+        "name": "tanpa_pokok!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "720802a554c54327783eaaa9f7081b20fbd1c287bb3d35f9f80eb5bb5c70e306"
+}

@@ -1,0 +1,39 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH hari AS (\n            SELECT t.customer_id, (t.created_at AT TIME ZONE 'Asia/Jakarta')::date AS tgl\n            FROM transactions t\n            WHERE t.status = 'completed' AND t.customer_id IS NOT NULL\n              AND ($1::text IS NULL OR t.sales_channel = $1)\n              AND t.created_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'\n            GROUP BY 1, 2\n        ),\n        pertama AS (SELECT customer_id, min(tgl) AS tgl FROM hari GROUP BY 1),\n        deret AS (\n            SELECT generate_series($4::timestamp, $5::timestamp, ('1 ' || $6)::interval) AS awal\n        ),\n        agregat AS (\n            SELECT date_trunc($6, h.tgl::timestamp) AS awal,\n                   count(DISTINCT h.customer_id) FILTER (WHERE p.tgl = h.tgl) AS baru,\n                   count(DISTINCT h.customer_id) FILTER (\n                       WHERE p.tgl < GREATEST(date_trunc($6, h.tgl::timestamp)::date, $2::date)\n                   ) AS kembali\n            FROM hari h JOIN pertama p ON p.customer_id = h.customer_id\n            WHERE h.tgl >= $2::date\n            GROUP BY 1\n        )\n        SELECT d.awal AS \"awal!\",\n               COALESCE(a.baru, 0)    AS \"baru!\",\n               COALESCE(a.kembali, 0) AS \"kembali!\"\n        FROM deret d LEFT JOIN agregat a ON a.awal = d.awal\n        ORDER BY d.awal\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "awal!",
+        "type_info": "Timestamp"
+      },
+      {
+        "ordinal": 1,
+        "name": "baru!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "kembali!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Timestamp",
+        "Timestamp",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f94cfb1e369b08cf421ec53c349c84c4fabdf2291173f215aff85e93c4c90a7f"
+}

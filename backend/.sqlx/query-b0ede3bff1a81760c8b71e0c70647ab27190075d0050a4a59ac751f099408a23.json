@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            (SELECT count(*) FROM transactions WHERE customer_id = $1) AS \"transactions!\",\n            (SELECT count(*) FROM external_orders WHERE customer_id = $1) AS \"orders!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "transactions!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "orders!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "b0ede3bff1a81760c8b71e0c70647ab27190075d0050a4a59ac751f099408a23"
+}

@@ -637,7 +637,7 @@ impl Butir {
     }
 
     /// Nama satuan untuk `date_trunc` dan `interval` Postgres.
-    fn sql(self) -> &'static str {
+    pub(super) fn sql(self) -> &'static str {
         match self {
             Self::Jam => "hour",
             Self::Hari => "day",
@@ -646,7 +646,11 @@ impl Butir {
     }
 
     /// Awal batang pertama dan batang terakhir; butir bulan dibulatkan ke tanggal 1 agar tiap batang satu bulan utuh.
-    fn deret(self, dari: NaiveDate, sampai: NaiveDate) -> (NaiveDateTime, NaiveDateTime) {
+    pub(super) fn deret(
+        self,
+        dari: NaiveDate,
+        sampai: NaiveDate,
+    ) -> (NaiveDateTime, NaiveDateTime) {
         let tengah_malam = |d: NaiveDate| d.and_hms_opt(0, 0, 0).expect("00:00 selalu ada");
         match self {
             Self::Jam => (
@@ -685,7 +689,10 @@ pub struct Tren {
 }
 
 /// Rentang nyata saringan: sisi akhir yang terbuka berarti hari ini, sisi awal yang terbuka berarti hari pertama ada transaksi, beban, atau kerugian stok (tanpa yang terakhir, kerugian sebelum penjualan pertama hilang dari tren padahal ikut kartu Laba).
-async fn rentang_nyata(pool: &PgPool, filter: &SalesFilter) -> AppResult<(NaiveDate, NaiveDate)> {
+pub(super) async fn rentang_nyata(
+    pool: &PgPool,
+    filter: &SalesFilter,
+) -> AppResult<(NaiveDate, NaiveDate)> {
     let (dari, sampai) = filter.jendela();
     let sampai = sampai.unwrap_or_else(hari_ini);
     let dari = match dari {

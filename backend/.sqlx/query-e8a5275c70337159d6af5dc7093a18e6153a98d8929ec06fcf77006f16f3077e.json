@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE customers\n        SET name = $2, phone = $3, email = $4, address = $5, city = $6, district = $7,\n            external_username = $8, external_customer_ref = $9, source = $10,\n            created_at = $11, updated_at = now()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e8a5275c70337159d6af5dc7093a18e6153a98d8929ec06fcf77006f16f3077e"
+}
