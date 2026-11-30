@@ -582,19 +582,31 @@ pub async fn insert_pesanan_label(pool: &PgPool, label: &LabelBaru<'_>) -> AppRe
     };
 
     // Label tak memuat telepon penerima, jadi pembeli yang sama dikenali dari nama dan alamatnya.
-    let customer_id = match sqlx::query_scalar!(
+    let cocok = sqlx::query_scalar!(
         r#"
         SELECT id FROM customers
         WHERE source = 'marketplace' AND name = $1 AND address = $2
         ORDER BY created_at
         LIMIT 1
+        FOR UPDATE
         "#,
         label.recipient_name,
         label.address
     )
     .fetch_optional(&mut *tx)
-    .await?
-    {
+    .await?;
+    // Alias menyimpan nama+alamat pelanggan yang sudah digabung agar label lama jatuh ke pelanggan utama.
+    let cocok = match cocok {
+        Some(id) => Some(id),
+        None => sqlx::query_scalar!(
+            "SELECT customer_id FROM customer_aliases WHERE name = $1 AND address = $2 FOR SHARE",
+            label.recipient_name,
+            label.address
+        )
+        .fetch_optional(&mut *tx)
+        .await?,
+    };
+    let customer_id = match cocok {
         Some(id) => {
             sqlx::query!(
                 "UPDATE customers SET city = $2, district = $3, updated_at = now() WHERE id = $1",
