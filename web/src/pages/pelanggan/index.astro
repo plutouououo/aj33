@@ -238,21 +238,19 @@ const ASAL: Record<string, string> = {
 
   <div id="daftar-pelanggan" data-daftar>
   <div class="kartu-rapat overflow-x-auto">
-    <table class="tabel table-fixed min-w-[64rem]">
+    <table class="tabel tabel-kartu md:table-fixed md:min-w-[60rem]">
       <colgroup>
         <col class="w-48" />
-        <col class="w-36" />
         <col />
+        <col class="w-28" />
+        <col class="w-20" />
         <col class="w-32" />
-        <col class="w-24" />
         <col class="w-36" />
-        <col class="w-44" />
         {user.role === 'owner' && <col class="w-36" />}
       </colgroup>
       <thead>
         <tr>
           <th>Nama</th>
-          <th>Telepon</th>
           <th>Alamat</th>
           <th>Asal</th>
           <th class="text-right">Belanja</th>
@@ -265,28 +263,30 @@ const ASAL: Record<string, string> = {
         {
           daftar.data.map((c) => (
             <tr>
-              <td>
+              <td data-judul>
                 <a class="font-medium hover:underline" href={`/pelanggan/${c.id}`}>
                   {c.name ?? 'Tanpa nama'}
                 </a>
+                <span class="block whitespace-nowrap text-xs font-normal text-[var(--color-teks-lembut)]">{c.phone ?? '—'}</span>
               </td>
-              <td class="whitespace-nowrap text-[var(--color-teks-lembut)]">{c.phone ?? '—'}</td>
-              <td class="max-w-[16rem] truncate text-xs text-[var(--color-teks-lembut)]">
-                {c.address ?? '—'}
-                {(c.district || c.city) && (
-                  <span class="block truncate font-medium">
-                    {[c.district, c.city].filter(Boolean).join(', ')}
-                  </span>
-                )}
+              <td data-label="Alamat" class="text-xs text-[var(--color-teks-lembut)]">
+                <span class="block min-w-0">
+                  <span class="block md:truncate">{c.address ?? '—'}</span>
+                  {(c.district || c.city) && (
+                    <span class="block font-medium md:truncate">
+                      {[c.district, c.city].filter(Boolean).join(', ')}
+                    </span>
+                  )}
+                </span>
               </td>
-              <td>
+              <td data-label="Asal">
                 <span class={c.source === 'marketplace' ? 'lencana-berjalan' : 'lencana-nonaktif'}>
                   {ASAL[c.source] ?? c.source}
                 </span>
               </td>
-              <td class="sel-angka">{c.purchase_count}</td>
-              <td class="sel-angka">{rupiah(c.total_spent)}</td>
-              <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]">
+              <td data-label="Belanja" class="sel-angka">{c.purchase_count}</td>
+              <td data-label="Total" class="sel-angka">{rupiah(c.total_spent)}</td>
+              <td data-label="Terakhir" class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]">
                 {c.last_purchase_at ? waktu(c.last_purchase_at) : '—'}
               </td>
               {user.role === 'owner' && (
@@ -308,7 +308,7 @@ const ASAL: Record<string, string> = {
         {
           daftar.data.length === 0 && (
             <tr>
-              <td colspan="8" class="py-12 text-center text-[var(--color-teks-lembut)]">
+              <td colspan={user.role === 'owner' ? 7 : 6} class="py-12 text-center text-[var(--color-teks-lembut)]">
                 {cari
                   ? `Tidak ada pelanggan yang cocok dengan "${cari}".`
                   : 'Belum ada pelanggan tercatat.'}
