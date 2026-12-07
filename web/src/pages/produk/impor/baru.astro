@@ -46,7 +46,7 @@ if (Astro.request.method === 'POST') {
 ---
 
 <AppShell judul="Impor Produk Baru" user={user}>
-  <nav class="remah" aria-label="Remah roti">
+  <nav slot="remah" class="remah" aria-label="Remah roti">
     <a href="/produk">Produk</a>
     <span aria-hidden="true">›</span>
     <a href="/produk/impor">Impor</a>
@@ -66,7 +66,7 @@ if (Astro.request.method === 'POST') {
 
     <p class="mb-5 text-sm">
       Belum punya berkasnya?{' '}
-      <a class="font-medium text-merah-600 hover:underline" href="/produk/impor/template.csv">
+      <a class="font-medium text-oranye-700 hover:underline" href="/produk/impor/template.csv">
         Unduh template
       </a>{' '}
       untuk melihat kolom yang dikenali.

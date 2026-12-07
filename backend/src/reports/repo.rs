@@ -1558,6 +1558,39 @@ pub async fn counts(pool: &PgPool) -> AppResult<Counts> {
     })
 }
 
+pub struct Restock {
+    pub low_stock_count: i64,
+    pub out_of_stock_count: i64,
+}
+
+/// Dihitung per produk induk aktif, sama dengan tab "Stok menipis" dan "Habis" di halaman Produk, supaya angka lonceng cocok dengan daftar yang dibukanya.
+pub async fn restock(pool: &PgPool) -> AppResult<Restock> {
+    let row = sqlx::query!(
+        r#"
+        WITH induk AS (
+            SELECT bool_or(u.stock_qty > 0 AND u.stock_qty <= u.low_stock_threshold) AS menipis,
+                   bool_and(u.stock_qty <= 0) AS habis
+            FROM products p
+            JOIN products u ON u.is_active
+             AND (u.parent_id = p.id
+                  OR (u.id = p.id AND NOT EXISTS (SELECT 1 FROM products v WHERE v.parent_id = p.id)))
+            WHERE p.is_active AND p.parent_id IS NULL
+            GROUP BY p.id
+        )
+        SELECT count(*) FILTER (WHERE menipis) AS "low_stock_count!",
+               count(*) FILTER (WHERE habis) AS "out_of_stock_count!"
+        FROM induk
+        "#
+    )
+    .fetch_one(pool)
+    .await?;
+
+    Ok(Restock {
+        low_stock_count: row.low_stock_count,
+        out_of_stock_count: row.out_of_stock_count,
+    })
+}
+
 /// Satu transaksi selesai pada laporan harian Google Sheets; `modal` berisi harga pokok per produk dalam urutan tetap supaya kolom Item 1..5 stabil antar penarikan.
 #[derive(Debug, Serialize)]
 pub struct BarisHarian {

@@ -25,7 +25,7 @@ browser ──443──▶ Caddy ──▶ web :4321 (Astro SSR) ──▶ backe
   merender. Sesi disimpan di cookie httpOnly.
 - **db/migrations/** — migrasi SQL bernomor urut, dijalankan otomatis oleh
   backend saat start (`sqlx::migrate!`)
-- Form pakai POST HTML biasa. JavaScript hanya untuk hal kosmetik (sidebar),
+- Form pakai POST HTML biasa. JavaScript hanya untuk hal kosmetik (paginasi tanpa muat ulang),
   halaman kasir (`web/src/pages/kasir.astro`) — yang **tetap harus
   berfungsi penuh tanpa JS** — serta langganan notifikasi dan berbagi foto ke
   WhatsApp di halaman tiket (keduanya mustahil tanpa JS; tanpa JS halaman

@@ -11,7 +11,7 @@ const { induk, dari } = Astro.props;
 <form method="GET" action="/produk/baru" class="kartu mb-5 flex flex-wrap items-center gap-3" data-saklar-induk>
   {dari && <input type="hidden" name="dari" value={dari} />}
   <label class="flex min-h-11 flex-1 cursor-pointer items-start gap-3">
-    <input type="checkbox" name="induk" value="1" checked={induk} class="mt-1 h-4 w-4 accent-merah-600" />
+    <input type="checkbox" name="induk" value="1" checked={induk} class="mt-1 h-4 w-4 accent-oranye-600" />
     <span class="min-w-0">
       <span class="block font-medium">Produk induk</span>
       <span class="block text-xs text-[var(--color-teks-lembut)]">

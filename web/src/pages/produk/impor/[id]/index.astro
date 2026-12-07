@@ -116,7 +116,7 @@ const kategoriBelumJelas = rows
 ---
 
 <AppShell judul="Tinjau Impor" user={user}>
-  <nav class="remah" aria-label="Remah roti">
+  <nav slot="remah" class="remah" aria-label="Remah roti">
     <a href="/produk">Produk</a>
     <span aria-hidden="true">›</span>
     <a href="/produk/impor">Impor</a>
@@ -362,7 +362,7 @@ const kategoriBelumJelas = rows
                 name="publish_on_commit"
                 value="1"
                 checked={batch.publish_on_commit}
-                class="h-4 w-4 accent-merah-600"
+                class="h-4 w-4 accent-oranye-600"
               />
               Terbitkan produk baru setelah commit
             </label>

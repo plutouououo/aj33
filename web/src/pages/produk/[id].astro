@@ -312,7 +312,7 @@ const DEKAT_KEDALUWARSA = 30;
 ---
 
 <AppShell judul={produk ? produk.name : 'Produk'} user={user}>
-  <nav class="remah" aria-label="Remah roti">
+  <nav slot="remah" class="remah" aria-label="Remah roti">
     <a href={kembali}>Produk</a>
     <span aria-hidden="true">›</span>
     {
@@ -365,12 +365,12 @@ const DEKAT_KEDALUWARSA = 30;
               <div class="isian">
                 <span class="label">Foto produk</span>
                 <div class="flex flex-wrap items-start gap-4">
-                  <span class="foto-produk w-32 shrink-0 rounded-lg border">
+                  <span class="foto-produk w-32 shrink-0 rounded-ceruk border">
                     {produk.image_url && (
                       <img
                         src={produk.image_url}
                         alt={`Foto ${produk.name}`}
-                        class="h-full w-full rounded-lg object-cover"
+                        class="h-full w-full rounded-ceruk object-cover"
                       />
                     )}
                   </span>
@@ -668,7 +668,7 @@ const DEKAT_KEDALUWARSA = 30;
                               {tolak.tautan && (
                                 <Fragment>
                                   {' '}
-                                  (<a class="text-merah-700 underline" href={tolak.tautan}>
+                                  (<a class="text-oranye-700 underline" href={tolak.tautan}>
                                     {tolak.tautanTeks}
                                   </a>)
                                 </Fragment>
@@ -811,7 +811,7 @@ const DEKAT_KEDALUWARSA = 30;
           {/* Bagian: Batch & stok */}
           <section id="batch" class="kartu sasaran-bagian" aria-labelledby="j-batch">
             <h2 id="j-batch" class="mb-4 font-semibold">Batch & Stok</h2>
-            <p class="mb-3 text-sm"><a class="text-merah-700 underline" href={`/produk/${produk.id}/riwayat`}>Lihat riwayat perubahan stok</a></p>
+            <p class="mb-3 text-sm"><a class="text-oranye-700 underline" href={`/produk/${produk.id}/riwayat`}>Lihat riwayat perubahan stok</a></p>
 
             {punyaVarian ? (
               <p class="text-sm text-[var(--color-teks-lembut)]">

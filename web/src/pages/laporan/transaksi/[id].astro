@@ -66,7 +66,7 @@ const nomor = transaksi ? nomorPesanan(transaksi.id) : null;
 ---
 
 <AppShell judul={nomor ? `Transaksi #${nomor}` : 'Transaksi'} user={user}>
-  <nav class="remah" aria-label="Remah roti">
+  <nav slot="remah" class="remah" aria-label="Remah roti">
     <a href="/laporan">Laporan</a>
     <span aria-hidden="true">›</span>
     <span aria-current="page">{nomor ? `#${nomor}` : 'Tidak ditemukan'}</span>
@@ -88,7 +88,7 @@ const nomor = transaksi ? nomorPesanan(transaksi.id) : null;
         </div>
 
         {transaksi.status !== 'completed' && (
-          <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div class="mb-6 rounded-ceruk border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             <p class="font-semibold">Transaksi ini dibatalkan.</p>
             {transaksi.void_reason && <p class="mt-1">Alasan: {transaksi.void_reason}</p>}
             {transaksi.voided_at && (
@@ -99,7 +99,7 @@ const nomor = transaksi ? nomorPesanan(transaksi.id) : null;
 
         {user.role === 'owner' && transaksi.status === 'completed' && (
           <section class="kartu mb-6 border-red-200" id="borang-batalkan">
-            <h2 class="mb-1 text-base font-bold text-merah-700">Batalkan Transaksi</h2>
+            <h2 class="mb-1 text-base font-bold text-oranye-700">Batalkan Transaksi</h2>
             <p class="mb-3 text-xs text-[var(--color-teks-lembut)]">
               Stok akan dikembalikan otomatis ke batch asalnya. Transaksi yang dibatalkan
               hilang dari laporan omzet dan riwayat pembelian pelanggan. Tindakan ini tidak

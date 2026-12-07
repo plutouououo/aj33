@@ -50,12 +50,12 @@ function marjin(laba: number, omzet: number): string {
 ---
 
 <AppShell judul="Laporan · Produk" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
 
   <SaringanPeriode saringan={saringan} aktifTambahan={urut !== 'profit' ? 1 : 0}>
     <div>
       <label class="label" for="urut">Urutkan</label>
-      <select class="kolom" id="urut" name="urut">
+      <select class="kolom kolom-pil" id="urut" name="urut">
         {URUTAN.map((u) => (
           <option value={u.nilai} selected={urut === u.nilai}>
             {u.label}

@@ -103,7 +103,7 @@ const dicetak = waktu(new Date().toISOString());
 ---
 
 <AppShell judul="Laporan · Laba Rugi" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
   <SaringanPeriode saringan={saringan} />
 
   {
@@ -150,7 +150,7 @@ const dicetak = waktu(new Date().toISOString());
             if (b.jenis === 'judul') {
               return (
                 <tr>
-                  <th colspan={lalu ? 4 : 2} class="border-t border-[var(--color-garis)] px-5 pb-1 pt-4 text-left text-xs font-semibold uppercase tracking-wider text-merah-700">
+                  <th colspan={lalu ? 4 : 2} class="border-t border-[var(--color-garis)] px-5 pb-1 pt-4 text-left text-xs font-semibold uppercase tracking-wider text-oranye-700">
                     {b.label}
                   </th>
                 </tr>
@@ -161,7 +161,7 @@ const dicetak = waktu(new Date().toISOString());
                 <tr>
                   <td colspan={lalu ? 4 : 2} class="py-1.5 pl-8 pr-5 text-xs text-[var(--color-teks-lembut)]">
                     Belum ada beban tercatat, jadi laba bersih belum dikurangi gaji, sewa, listrik, dan sebagainya.{' '}
-                    <a class="font-medium text-merah-700 hover:underline print:hidden" href={tautanBeban}>Catat beban →</a>
+                    <a class="font-medium text-oranye-700 hover:underline print:hidden" href={tautanBeban}>Catat beban →</a>
                   </td>
                 </tr>
               );
@@ -171,7 +171,7 @@ const dicetak = waktu(new Date().toISOString());
             const arah = hitungTren(n, m);
             const tren = labelTren(arah) || '—';
             // Sesuai permintaan owner warnanya mengikuti arah angka (naik hijau, turun merah), juga pada baris biaya; panah tetap menyebut arahnya tanpa warna.
-            const warnaTren = arah?.arah === 'naik' ? 'text-emerald-700' : arah?.arah === 'turun' ? 'text-red-600' : 'text-[var(--color-teks-lembut)]';
+            const warnaTren = arah?.arah === 'naik' ? 'text-green-700' : arah?.arah === 'turun' ? 'text-red-600' : 'text-[var(--color-teks-lembut)]';
             if (b.jenis === 'pos') {
               return (
                 <tr>

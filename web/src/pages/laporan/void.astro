@@ -43,7 +43,7 @@ function tautanHalaman(ke: number): string {
 ---
 
 <AppShell judul="Laporan · Void" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
   <SaringanPeriode saringan={saringan} />
 
   <div class="mb-6 grid gap-3 sm:grid-cols-3 sm:gap-4">
@@ -97,7 +97,7 @@ function tautanHalaman(ke: number): string {
           {laporan.rows.map((v) => (
             <tr>
               <td data-judul class="whitespace-nowrap">
-                <a class="font-medium text-merah-700 hover:underline" href={`/laporan/transaksi/${v.id}`}>#{nomorPesanan(v.id)}</a>
+                <a class="font-medium text-oranye-700 hover:underline" href={`/laporan/transaksi/${v.id}`}>#{nomorPesanan(v.id)}</a>
               </td>
               <td data-label="Dibuat" class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]">{waktu(v.created_at)}</td>
               <td data-label="Dibatalkan" class="whitespace-nowrap text-xs">{waktu(v.voided_at)}</td>

@@ -1,17 +1,20 @@
 ---
 import '../styles/theme.css';
-import type { User } from '../lib/api';
+import fontLatin from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
+import { api, type PeringatanToko, type User } from '../lib/api';
 import { adaPengaturan, bolehAkses } from '../lib/session';
 
 interface Props {
   judul: string;
   user?: User;
+  /** Judul hanya untuk pembaca layar, untuk layar kerja yang tingginya dihitung pas layar (kasir). */
+  judulTersembunyi?: boolean;
 }
 
-const { judul, user } = Astro.props;
+const { judul, user, judulTersembunyi = false } = Astro.props;
 const path = Astro.url.pathname;
 
-/** Menu aplikasi, difilter `bolehAkses` (daftar yang sama dengan middleware) agar tak ada halaman yang ditawarkan tapi ditolak; dikelompokkan supaya mudah dipindai. */
+/** Menu aplikasi, difilter `bolehAkses` (daftar yang sama dengan middleware) agar tak ada halaman yang ditawarkan tapi ditolak. */
 const grup = [
   {
     judul: 'Ringkasan',
@@ -25,7 +28,6 @@ const grup = [
     menu: [
       { href: '/produk', label: 'Produk', ikon: 'kotak' },
       { href: '/pelanggan', label: 'Pelanggan', ikon: 'orang' },
-      
     ],
   },
   {
@@ -70,6 +72,47 @@ const bolehPengaturan = user ? adaPengaturan(user.role) : false;
 const aktif = (href: string) => path === href || path.startsWith(`${href}/`);
 
 const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
+
+// Lonceng hanya pelengkap: kalau backend gagal menjawab, halaman tetap dirender tanpa peringatan.
+const token = Astro.locals.token;
+const bolehLonceng = user?.role === 'owner';
+const peringatanToko =
+  bolehLonceng && token ? await api<PeringatanToko>('/reports/peringatan', { token }).catch(() => null) : null;
+
+/** Isi lonceng: kondisi data toko yang perlu dibereskan, masing-masing bertautan ke halaman perbaikannya. */
+const notifikasi = [
+  peringatanToko && peringatanToko.low_stock_count > 0
+    ? {
+        href: '/produk?tab=menipis',
+        judul: `${peringatanToko.low_stock_count} produk stoknya menipis`,
+        isi: 'Stok di bawah ambang yang ditetapkan. Cek dan restock.',
+      }
+    : null,
+  peringatanToko && peringatanToko.out_of_stock_count > 0
+    ? {
+        href: '/produk?tab=habis',
+        judul: `${peringatanToko.out_of_stock_count} produk stoknya habis`,
+        isi: 'Tidak bisa dijual sampai stoknya ditambah.',
+      }
+    : null,
+  peringatanToko && peringatanToko.packs_without_size > 0
+    ? {
+        href: '/produk',
+        judul: `${peringatanToko.packs_without_size} pack belum punya ukuran`,
+        isi: 'Tidak ikut total stok dalam kg. Isi ukuran (kg per pack) di halaman produk.',
+      }
+    : null,
+  peringatanToko && peringatanToko.batches_without_cost > 0
+    ? {
+        href: '/produk',
+        judul: `${peringatanToko.batches_without_cost} batch belum punya harga beli`,
+        isi: 'Nilai stok dan harga pokok jadi terlalu kecil. Isi harga beli batch di halaman produk.',
+      }
+    : null,
+].filter((n) => n !== null);
+
+// Sub-menu halaman dirender dua kali (pil topbar di lg, di atas judul di bawah lg) karena topbar terlalu sempit untuk delapan pil sebelum lg; yang tak tampil `display: none` sehingga tak terbaca dua kali.
+const subnav = Astro.slots.has('subnav') ? await Astro.slots.render('subnav') : '';
 ---
 
 <!-- `overflow-x-clip` (bukan `hidden`) di `<html>` dan `<body>`: `hidden` menjadikan body scroll container sehingga seluruh `position: sticky` mati, dan Safari iOS meman `<html>` jadi keduanya ditutup. -->
@@ -84,195 +127,202 @@ const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
       content="Operasi toko: kasir, stok, dan pesanan marketplace dalam satu alur."
     />
 
+    <link rel="preload" href={fontLatin} as="font" type="font/woff2" crossorigin />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#b02a20" />
-    <link rel="icon" href="/ikon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/ikon-192.png" />
-
-    <script is:inline>
-      // Dibaca sebelum halaman digambar, supaya sidebar tidak berkedip lebar-lalu-menyempit tiap navigasi.
-      try {
-        if (localStorage.getItem('aj33_sidebar') === 'ciut') {
-          document.documentElement.dataset.sidebar = 'ciut';
-        }
-      } catch {
-        // localStorage diblokir (mode privat): sidebar tampil lebar dan itu sudah benar.
-      }
-    </script>
+    <meta name="theme-color" content="#f4f4f5" />
+    <link rel="icon" href="/ikon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
 
   <body class="min-h-screen overflow-x-clip">
     {
       user ? (
-        <div class="flex min-h-screen">
-          {/* Saklar laci menu berupa checkbox (bukan tombol JS) agar menu tetap bisa dibuka tanpa JavaScript; anak pertama agar `peer-checked:` menjangkau saudaranya. */}
-          <input
-            type="checkbox"
-            id="buka-menu"
-            class="peer sr-only"
-            aria-label="Buka menu navigasi"
-          />
+        <div class="min-h-screen">
+          {/* Saklar laci menu ponsel berupa checkbox (bukan tombol JS) agar tetap bisa dibuka tanpa JavaScript; anak pertama agar `peer-checked:` menjangkau saudaranya. */}
+          <input type="checkbox" id="buka-menu" class="peer sr-only" aria-label="Buka menu navigasi" />
 
-          {/* Tirai gelap: klik di luar laci menutupnya, seperti yang diharapkan dari laci di ponsel. */}
           <label
             for="buka-menu"
             class="fixed inset-0 z-20 hidden bg-black/40 peer-checked:block md:peer-checked:hidden"
             aria-hidden="true"
           />
 
-          <aside
-            id="sidebar"
-            class="fixed inset-y-0 left-0 z-30 flex w-[var(--lebar-sidebar)] -translate-x-full
-                   flex-col border-r border-[var(--color-garis)] bg-white
-                   transition-[width,transform] peer-checked:translate-x-0
-                   peer-focus-visible:ring-2 peer-focus-visible:ring-merah-600
-                   md:z-20 md:translate-x-0 print:hidden"
+          {/* Laci menu lengkap untuk ponsel, muncul dari bawah di atas bilah tab; di layar lebar semua menu sudah ada di pil atas. */}
+          <div
+            id="laci-menu"
+            class="fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] translate-y-full overflow-y-auto rounded-t-3xl
+                   bg-[var(--color-permukaan)] px-4 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-apung
+                   transition-transform peer-checked:translate-y-0
+                   peer-focus-visible:ring-2 peer-focus-visible:ring-oranye-700 md:hidden print:hidden"
+            data-jejak-area="laci-menu"
           >
-            <div class="flex items-center gap-2.5 px-4 py-4">
-              {/* Di layar lebar logo ikut menciutkan/melebarkan sidebar; di ponsel tidak berfungsi karena laci selalu selebar penuh. */}
-              <button
-                type="button"
-                data-ciutkan
-                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-merah-600 text-sm font-bold text-white md:cursor-pointer"
-                aria-controls="sidebar"
-              >
-                B
-              </button>
-              <span class="teks-sidebar min-w-0 flex-1">
-                <span class="block truncate text-sm font-bold leading-tight">Toko Ayam Aneka Jaya 33</span>
-                <span class="block truncate text-xs text-[var(--color-teks-lembut)]">
-                  Bersih dan Halal
-                </span>
-              </span>
-            </div>
-
-            <nav class="flex-1 overflow-y-auto px-2 pb-4" data-jejak-area="sidebar">
-              {grupTampil.map((g) => (
-                <>
-                  <p class="nav-judul teks-sidebar">{g.judul}</p>
-                  {g.menu.map((m) => {
-                    return (
-                      <a
-                        href={m.href}
-                        title={m.label}
-                        aria-current={aktif(m.href) ? 'page' : undefined}
-                        class={aktif(m.href) ? 'nav-tautan-aktif' : 'nav-tautan'}
-                      >
-                        <svg
-                          class="h-5 w-5 shrink-0"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.75"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d={IKON[m.ikon]} />
-                        </svg>
-                        <span class="teks-sidebar truncate">{m.label}</span>
-                      </a>
-                    );
-                  })}
-                </>
-              ))}
-            </nav>
-
-            {/* Identitas pengguna dan Pengaturan berdampingan di dasar sidebar, bukan grup menu berisi satu tautan; saat ciut hanya ikon geriginya yang tersisa. */}
-            <div class="flex items-center gap-2 border-t border-[var(--color-garis)] px-2 py-2" data-jejak-area="sidebar">
-              <span class="teks-sidebar ml-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-merah-600 text-sm font-bold text-white">
+            <div class="mb-2 flex items-center gap-3 px-1">
+              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-oranye-500 text-sm font-bold text-tinta">
                 {inisial}
               </span>
-              <span class="teks-sidebar min-w-0 flex-1 text-sm leading-tight">
+              <span class="min-w-0 flex-1 text-sm leading-tight">
                 <span class="block truncate font-semibold">{user.name}</span>
                 <span class="block text-xs capitalize text-[var(--color-teks-lembut)]">{user.role}</span>
               </span>
-              {bolehPengaturan && (
-                <a
-                  href="/pengaturan/akun"
-                  title="Pengaturan"
-                  aria-label="Pengaturan"
-                  aria-current={aktif('/pengaturan') ? 'page' : undefined}
-                  class={aktif('/pengaturan') ? 'nav-tautan-aktif' : 'nav-tautan'}
-                >
-                  <svg
-                    class="h-5 w-5 shrink-0"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d={IKON.gerigi} />
-                  </svg>
-                </a>
-              )}
+              <label for="buka-menu" class="tombol-ikon cursor-pointer" aria-label="Tutup menu" title="Tutup menu">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </label>
             </div>
+            <nav aria-label="Menu lengkap">
+              {grupTampil.map((g) => (
+                <>
+                  <p class="nav-judul">{g.judul}</p>
+                  <div class="flex flex-wrap gap-2">
+                    {g.menu.map((m) => (
+                      <a
+                        href={m.href}
+                        aria-current={aktif(m.href) ? 'page' : undefined}
+                        class={aktif(m.href) ? 'nav-tautan-aktif' : 'nav-tautan bg-[var(--color-ceruk)]'}
+                      >
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d={IKON[m.ikon]} />
+                        </svg>
+                        {m.label}
+                      </a>
+                    ))}
+                  </div>
+                </>
+              ))}
+              {bolehPengaturan && (
+                <>
+                  <p class="nav-judul">Akun</p>
+                  <a
+                    href="/pengaturan/akun"
+                    aria-current={aktif('/pengaturan') ? 'page' : undefined}
+                    class={aktif('/pengaturan') ? 'nav-tautan-aktif w-fit' : 'nav-tautan w-fit bg-[var(--color-ceruk)]'}
+                  >
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d={IKON.gerigi} />
+                    </svg>
+                    Pengaturan
+                  </a>
+                </>
+              )}
+            </nav>
+          </div>
 
-            {/* Hanya di layar lebar; di ponsel laci sudah selebar penuh, jadi menciutkannya tidak menambah ruang. */}
-            <button
-              id="ciutkan"
-              data-ciutkan
-              type="button"
-              class="hidden items-center gap-3 border-t border-[var(--color-garis)] px-5 py-3.5
-                     text-sm text-[var(--color-teks-lembut)] hover:text-merah-700 md:flex"
-              aria-controls="sidebar"
-              aria-expanded="true"
-            >
-              <span id="ciutkan-ikon" class="text-base leading-none" aria-hidden="true">«</span>
-              <span class="teks-sidebar">Ciutkan</span>
-            </button>
+          {/* Rel ikon menu utama di kiri (md ke atas) seperti referensi; di ponsel digantikan tab bawah dan laci. */}
+          <aside
+            class="fixed inset-y-0 left-0 z-20 hidden w-[var(--lebar-rel)] flex-col items-center gap-2 py-4 md:flex print:hidden"
+            data-jejak-area="rel"
+          >
+            <a href="/" class="mb-4 grid h-[calc(var(--tinggi-topbar)-2rem)] place-items-center" aria-label="Toko Ayam Aneka Jaya 33, ke beranda">
+              <img src="/merek/logo-kecil.png" alt="" width="34" height="40" class="h-10 w-auto" />
+            </a>
+            <nav aria-label="Menu utama" class="flex flex-col items-center gap-2">
+              {grupTampil.map((g, i) => (
+                <>
+                  {i > 0 && <span class="my-1 h-px w-6 bg-[var(--color-garis)]" aria-hidden="true" />}
+                  {g.menu.map((m) => (
+                    <a href={m.href} aria-current={aktif(m.href) ? 'page' : undefined} class="rel-tautan">
+                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d={IKON[m.ikon]} />
+                      </svg>
+                      <span class="rel-label">{m.label}</span>
+                    </a>
+                  ))}
+                </>
+              ))}
+            </nav>
+            {bolehPengaturan && (
+              <a
+                href="/pengaturan/akun"
+                aria-current={aktif('/pengaturan') ? 'page' : undefined}
+                class="rel-tautan mt-auto"
+              >
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d={IKON.gerigi} />
+                </svg>
+                <span class="rel-label">Pengaturan</span>
+              </a>
+            )}
           </aside>
 
-          <div class="flex min-w-0 flex-1 flex-col transition-[margin] md:ml-[var(--lebar-sidebar)] print:ml-0">
-            {/* Menempel di atas dengan z-[15]: di atas elemen sticky konten (z-10) tapi di bawah tirai dan laci menu (z-20/30). */}
-            <header data-jejak-area="topbar" class="print:hidden sticky top-0 z-[15] flex h-[var(--tinggi-topbar)] items-center justify-between gap-3 border-b border-[var(--color-garis)] bg-white px-4 md:gap-4 md:px-6">
-              <div class="flex min-w-0 items-center gap-2">
-                {/* Pemicu laci berupa `<label>`, bukan `<button>`, karena yang menggerakkannya adalah checkbox di atas. */}
-                <label
-                  for="buka-menu"
-                  class="aksi-baris -ml-1 shrink-0 cursor-pointer md:hidden"
-                  title="Buka menu navigasi"
-                >
-                  <svg
-                    class="h-6 w-6"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    aria-hidden="true"
+          <div class="md:pl-[var(--lebar-rel)] print:pl-0">
+          {/* Menempel di atas dengan z-[15]: di atas elemen sticky konten (z-10) tapi di bawah tirai, rel, dan laci menu (z-20/30). */}
+          <header
+            data-jejak-area="topbar"
+            class="sticky top-0 z-[15] flex h-[var(--tinggi-topbar)] items-center gap-3 bg-[var(--color-dasar)]/95 px-4 backdrop-blur md:gap-4 md:px-6 print:hidden"
+          >
+            <a href="/" class="flex shrink-0 items-center gap-2.5 rounded-full md:hidden" aria-label="Toko Ayam Aneka Jaya 33, ke beranda">
+              <img src="/merek/logo-kecil.png" alt="" width="34" height="40" class="h-10 w-auto" />
+              <span class="text-sm font-bold leading-tight">AJ33</span>
+            </a>
+
+            {subnav && <div class="hidden min-w-0 flex-1 lg:block" set:html={subnav} />}
+
+            <div class="ml-auto flex shrink-0 items-center gap-2">
+              {bolehLonceng && (
+                <details class="relative" data-lonceng>
+                  {/* `<details>` agar lonceng terbuka tanpa JS; skrip di bawah hanya menutupnya saat klik di luar atau Escape. */}
+                  <summary
+                    class="tombol-ikon relative cursor-pointer list-none bg-white"
+                    aria-label={notifikasi.length > 0 ? `Notifikasi, ${notifikasi.length} peringatan` : 'Notifikasi, tidak ada peringatan'}
+                    title="Notifikasi"
                   >
-                    <path d="M4 7h16M4 12h16M4 17h16" />
-                  </svg>
-                </label>
-
-                <h1 class="truncate text-xl font-bold tracking-tight md:text-2xl">{judul}</h1>
-              </div>
-
-              {/* Di layar lebar identitas sudah tampil di dasar sidebar. */}
-              <div class="flex shrink-0 items-center gap-3">
-                <span class="grid h-9 w-9 place-items-center rounded-full bg-merah-600 text-sm font-bold text-white md:hidden">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                    </svg>
+                    {notifikasi.length > 0 && <span class="lencana-menu" aria-hidden="true">{notifikasi.length}</span>}
+                  </summary>
+                  <div class="fixed inset-x-4 top-[calc(var(--tinggi-topbar)-0.25rem)] z-30 rounded-kartu bg-white p-4 shadow-apung md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-96">
+                    <p class="mb-3 px-1 text-sm font-bold">Notifikasi</p>
+                    {notifikasi.length === 0 ? (
+                      <p class="px-1 py-6 text-center text-sm text-[var(--color-teks-lembut)]">Tidak ada peringatan. Data toko lengkap.</p>
+                    ) : (
+                      <ul class="daftar-ceruk m-0 list-none p-0">
+                        {notifikasi.map((n) => (
+                          <li>
+                            <a href={n.href} class="baris-ceruk items-start transition-colors hover:bg-[var(--color-ceruk-tekan)]">
+                              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-kuning-100 text-kuning-700" aria-hidden="true">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                  <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                                </svg>
+                              </span>
+                              <span class="min-w-0">
+                                <span class="block text-sm font-semibold">{n.judul}</span>
+                                <span class="block text-xs text-[var(--color-teks-lembut)]">{n.isi}</span>
+                              </span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </details>
+              )}
+              <span class="hidden items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-4 md:flex">
+                <span class="grid h-9 w-9 place-items-center rounded-full bg-oranye-500 text-sm font-bold text-tinta" aria-hidden="true">
                   {inisial}
                 </span>
-                <span class="hidden text-sm leading-tight sm:block md:hidden">
-                  <span class="block font-semibold">{user.name}</span>
-                  <span class="block text-xs capitalize text-[var(--color-teks-lembut)]">
-                    {user.role}
-                  </span>
+                <span class="hidden text-sm leading-tight xl:block">
+                  <span class="block max-w-[10rem] truncate font-semibold">{user.name}</span>
+                  <span class="block text-xs capitalize text-[var(--color-teks-lembut)]">{user.role}</span>
                 </span>
-                <form method="POST" action="/logout">
-                  <button class="aksi-baris">Keluar</button>
-                </form>
-              </div>
-            </header>
+                <span class="sr-only xl:hidden">{user.name}, {user.role}</span>
+              </span>
+              <form method="POST" action="/logout">
+                <button class="aksi-baris bg-white">Keluar</button>
+              </form>
+            </div>
+          </header>
 
-            {/* Padding lebih rapat di ponsel; bilah menempel (.bilah-tab, .bilah-aksi, .bilah-bawah) membatalkannya dengan margin negatif, jadi keduanya harus berubah bersamaan (lihat theme.css). */}
-            <main class="flex-1 px-4 pt-4 pb-[calc(1rem+var(--tinggi-tab-bawah))] md:px-6 md:py-6 print:p-0">
-              <slot />
-            </main>
+          {/* Padding lebih rapat di ponsel; bilah menempel (.bilah-tab, .bilah-aksi, .bilah-bawah) membatalkannya dengan margin negatif, jadi keduanya harus berubah bersamaan (lihat theme.css). */}
+          <main class="mx-auto w-full max-w-[100rem] px-4 pt-4 pb-[calc(1rem+var(--tinggi-tab-bawah))] md:px-6 md:py-6 print:p-0">
+            {subnav && <div class="mb-4 lg:hidden" set:html={subnav} />}
+            <div class:list={[!judulTersembunyi && 'mb-5 md:mb-6']}>
+              <slot name="remah" />
+              <h1 class={judulTersembunyi ? 'sr-only' : 'text-2xl font-semibold tracking-tight md:text-3xl'}>{judul}</h1>
+            </div>
+            <slot />
+          </main>
           </div>
 
           {/* Di bawah tirai dan laci (z-20/30) seperti topbar; padding bawah menjauhkan tombol dari tepi layar dan garis gestur ponsel yang sering ikut tersentuh. */}
@@ -280,7 +330,7 @@ const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
             aria-label="Navigasi cepat"
             data-jejak-area="tab-bawah"
             class="fixed inset-x-0 bottom-0 z-[15] grid h-[var(--tinggi-tab-bawah)] auto-cols-fr grid-flow-col
-                   border-t border-[var(--color-garis)] bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden print:hidden"
+                   rounded-t-3xl bg-white pt-1 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-apung md:hidden print:hidden"
           >
             {tabTampil.map((m) => (
               <a
@@ -288,22 +338,13 @@ const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
                 aria-current={aktif(m.href) ? 'page' : undefined}
                 class:list={['tab-bawah', aktif(m.href) && 'tab-bawah-aktif']}
               >
-                <svg
-                  class="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d={IKON[m.ikon]} />
                 </svg>
                 {m.label}
               </a>
             ))}
-            {/* `<label>` ke checkbox laci yang sama dengan hamburger, jadi tetap jalan tanpa JS. */}
+            {/* `<label>` ke checkbox laci, jadi tetap jalan tanpa JS. */}
             <label for="buka-menu" class="tab-bawah cursor-pointer">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <circle cx="5" cy="12" r="1.75" />
@@ -320,7 +361,6 @@ const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
         </main>
       )
     }
-
 
     <script>
       // Paginasi tanpa muat ulang: tautan `[data-paginasi]` mengambil halaman baru lalu hanya mengganti elemen `[data-daftar]` bernama sama; tanpa JS tautannya tetap memuat halaman penuh.
@@ -411,37 +451,19 @@ const inisial = user?.name.trim().charAt(0).toUpperCase() ?? '?';
     </script>
 
     <script is:inline>
-      // Pilihan ciut disimpan agar bertahan lintas halaman, karena tiap klik menu memuat halaman baru.
-      (() => {
-        const tombol = document.getElementById('ciutkan');
-        const ikon = document.getElementById('ciutkan-ikon');
-        const pemicu = document.querySelectorAll('[data-ciutkan]');
-        if (!tombol) return;
-
-        const gambar = () => {
-          const ciut = document.documentElement.dataset.sidebar === 'ciut';
-          tombol.setAttribute('aria-expanded', String(!ciut));
-          tombol.setAttribute('aria-label', ciut ? 'Lebarkan menu' : 'Ciutkan menu');
-          if (ikon) ikon.textContent = ciut ? '»' : '«';
-        };
-
-        const balik = () => {
-          if (!matchMedia('(min-width: 768px)').matches) return;
-          const ciut = document.documentElement.dataset.sidebar === 'ciut';
-          if (ciut) delete document.documentElement.dataset.sidebar;
-          else document.documentElement.dataset.sidebar = 'ciut';
-
-          try {
-            localStorage.setItem('aj33_sidebar', ciut ? 'lebar' : 'ciut');
-          } catch {
-            // Tidak bisa disimpan: pilihannya tetap berlaku untuk halaman ini.
-          }
-          gambar();
-        };
-
-        pemicu.forEach((el) => el.addEventListener('click', balik));
-        gambar();
-      })();
+      // Lonceng notifikasi ditutup saat klik di luar atau Escape, perilaku yang diharapkan dari menu tarik; tanpa JS cukup ditekan ulang.
+      document.addEventListener('click', (e) => {
+        document.querySelectorAll('details[data-lonceng][open]').forEach((d) => {
+          if (!d.contains(e.target)) d.open = false;
+        });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('details[data-lonceng][open]').forEach((d) => {
+          d.open = false;
+          d.querySelector('summary')?.focus();
+        });
+      });
 
       // Service worker didaftarkan setelah halaman selesai dimuat agar tidak bersaing dengan permintaan isi halaman.
       if ('serviceWorker' in navigator) {

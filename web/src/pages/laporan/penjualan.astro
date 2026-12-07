@@ -52,7 +52,7 @@ function tautanHalaman(ke: number): string {
 ---
 
 <AppShell judul="Laporan · Penjualan" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
 
   <SaringanPeriode saringan={saringan} metodeJenis>
     {/* Kata cari ikut terkirim saat saringan diganti, supaya mengganti periode tak diam-diam menghapus pencarian. */}
@@ -84,7 +84,7 @@ function tautanHalaman(ke: number): string {
         )}
         <label class="sr-only" for="cari">Cari penjualan</label>
         <input
-          class="kolom !py-2 sm:w-72"
+          class="kolom kolom-pil !py-2 sm:w-72"
           type="search"
           id="cari"
           name="cari"
@@ -121,7 +121,7 @@ function tautanHalaman(ke: number): string {
             daftar.data.map((s) => (
               <tr>
                 <td data-judul class="whitespace-nowrap">
-                  <a class="font-medium text-merah-700 hover:underline" href={`/laporan/transaksi/${s.id}`}>
+                  <a class="font-medium text-oranye-700 hover:underline" href={`/laporan/transaksi/${s.id}`}>
                     #{nomorPesanan(s.id)}
                   </a>
                 </td>

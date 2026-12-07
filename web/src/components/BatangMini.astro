@@ -1,0 +1,36 @@
+---
+/** Batang mini beberapa hari terakhir di kartu angka, seperti kartu "New Customers" di referensi: hari ini disorot, hari lain samar; tinggi dihitung saat render. */
+interface Props {
+  nilai: number[];
+  /** Label pendek per batang (mis. nama hari), tampil di bawah batang. */
+  label: string[];
+  /** Isi `title` dan teks pembaca layar per batang. */
+  keterangan: string[];
+  /** Di atas kartu sorot (tinta) warnanya dibalik. */
+  gelap?: boolean;
+  class?: string;
+}
+
+const { nilai, label, keterangan, gelap = false, class: kelas } = Astro.props;
+const puncak = Math.max(1, ...nilai);
+const terakhir = nilai.length - 1;
+---
+
+<ul class:list={['m-0 mt-3 flex h-16 list-none items-end gap-1.5 p-0', kelas]}>
+  {nilai.map((v, i) => (
+    <li class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={keterangan[i]}>
+      <span class="sr-only">{keterangan[i]}</span>
+      <span
+        class:list={[
+          'block w-full max-w-6 rounded-md',
+          i === terakhir ? (gelap ? 'bg-oranye-500' : 'bg-tinta') : gelap ? 'bg-white/20' : 'bg-[var(--color-ceruk-tekan)]',
+        ]}
+        style={`height:${v > 0 ? Math.max(8, (v / puncak) * 100) : 4}%`}
+        aria-hidden="true"
+      />
+      <span class:list={['text-[0.625rem] leading-none', gelap ? 'text-white/75' : 'text-[var(--color-teks-lembut)]', i === terakhir && 'font-semibold']} aria-hidden="true">
+        {label[i]}
+      </span>
+    </li>
+  ))}
+</ul>

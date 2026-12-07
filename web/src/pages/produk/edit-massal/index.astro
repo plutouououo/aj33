@@ -59,7 +59,7 @@ const disaring = Boolean(cari || kategori);
 ---
 
 <AppShell judul="Edit Massal Produk" user={user}>
-  <nav class="remah" aria-label="Remah roti">
+  <nav slot="remah" class="remah" aria-label="Remah roti">
     <a href="/produk">Produk</a>
     <span aria-hidden="true">›</span>
     <span aria-current="page">Edit Massal</span>
@@ -99,7 +99,7 @@ const disaring = Boolean(cari || kategori);
       {disaring && (
         <p class="mb-6 text-sm text-[var(--color-teks-lembut)]">
           Unduhan di atas mengikuti saringan daftar produk (pencarian atau kategori). Buka halaman ini dari
-          <a class="font-medium text-merah-600 hover:underline" href="/produk/edit-massal"> sini </a>
+          <a class="font-medium text-oranye-700 hover:underline" href="/produk/edit-massal"> sini </a>
           untuk mengunduh seluruh katalog.
         </p>
       )}

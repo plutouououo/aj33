@@ -6,10 +6,12 @@ import SaringanPeriode from '../../components/SaringanPeriode.astro';
 import TabLaporan from '../../components/TabLaporan.astro';
 import { api, type SalesReport } from '../../lib/api';
 import { hitungTren, kg, labelTren, rupiah } from '../../lib/format';
+import GrafikArea from '../../components/GrafikArea.astro';
 import {
   PERIODE,
   PERIODE_TANGGAL,
   bacaSaringan,
+  butirBerjalan,
   kueriApi,
   kueriHalaman,
   kueriPeriodeHalaman,
@@ -58,10 +60,6 @@ function tautanTerlaris(ke: number): string {
 
 const butir = trend.granularity;
 const titik = trend.points;
-// Satu skala untuk omzet dan laba kotor agar tinggi batang keduanya bisa dibandingkan langsung.
-const puncak = Math.max(1, ...titik.map((t) => t.revenue));
-// Label sumbu dijarangkan agar tak bertumpuk; batang tetap satu per butir.
-const langkahLabel = Math.max(1, Math.ceil(titik.length / 12));
 const NAMA_BUTIR = { hour: 'Per jam', day: 'Per hari', month: 'Per bulan' } as const;
 
 /** Label sumbu: butir bulan hanya menyebut tahun di batang pertama dan Januari supaya label tetap pendek. */
@@ -70,11 +68,8 @@ function labelSumbu(start: string, i: number): string {
   return labelButir(start, butir).slice(0, 3);
 }
 
-/** Tinggi batang dalam persen, minimal terlihat kalau nilainya bukan nol. */
-function tinggi(nilai: number): string {
-  if (nilai <= 0) return '0%';
-  return `${Math.max(2, (nilai / puncak) * 100)}%`;
-}
+// Periode yang memuat hari ini berakhir di butir yang masih bertambah; grafik mengarsirnya supaya tak terbaca sebagai penurunan.
+const trenBerjalan = titik.length > 0 && butirBerjalan(titik[titik.length - 1].start, butir);
 
 // Tabel rincian hanya untuk butir hari dan bulan, karena beban dicatat per tanggal dan laba per jam tak bisa dihitung jujur; butir yang sepi sama sekali disembunyikan.
 const barisRincian = butir === 'hour' ? [] : titik.filter((t) => t.transaction_count > 0 || t.expenses !== 0 || t.stock_loss !== 0);
@@ -107,7 +102,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 ---
 
 <AppShell judul="Laporan · Ringkasan" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
 
   <SaringanPeriode saringan={saringan} metodeJenis>
     {tautanSheet && (
@@ -124,9 +119,9 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 
   {/* Pil naik/turun hanya perbandingan arah, bukan penilaian baik/buruk; disembunyikan untuk "Seluruh Waktu" karena tak ada periode sebelumnya (lihat `previous_summary` di backend). */}
   <div class="ringkasan mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-    <div class="kartu-angka bg-merah-600 text-white">
+    <div class="kartu-angka kartu-sorot">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 6v12m3-8.5c0-1.38-1.34-2.5-3-2.5s-3 1.12-3 2.5 1.34 2.5 3 2.5 3 1.12 3 2.5-1.34 2.5-3 2.5-3-1.12-3-2.5" />
@@ -138,16 +133,16 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
           </span>
         )}
       </div>
-      <span class="kartu-angka-label !text-white/80">Omzet Barang</span>
+      <span class="kartu-angka-label">Omzet Barang</span>
       <span class="kartu-angka-nilai">{rupiah(summary.revenue)}</span>
-      <span class="kartu-angka-bantu !text-white/70">
+      <span class="kartu-angka-bantu">
         {labelPeriode(saringan)} · ongkir {rupiah(summary.shipping)} di luar angka ini{summary.shipping_subsidy > 0 && ` · ongkir ditanggung toko ${rupiah(summary.shipping_subsidy)} masuk beban`}
       </span>
     </div>
 
     <div class="kartu-angka">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M2.25 18L9 11.25l4.306 4.306a11.95 11.95 0 015.814-5.518l2.74-1.22M21.75 6.75l-5.94 2.28 2.28 5.94" />
@@ -168,7 +163,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 
     <div class="kartu-angka">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
@@ -188,7 +183,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
     {/* Omzet marketplace di atas masih kotor seperti di struk; potongannya sudah dikurangkan dari kartu Laba, kartu ini hanya menjelaskan asal selisihnya. */}
     <div class="kartu-angka">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.659A2.25 2.25 0 009.568 3z M6 6h.008v.008H6V6z" />
@@ -207,7 +202,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 
     <div class="kartu-angka">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 12h6m-6 3.75h6M10.5 3H8.25A2.25 2.25 0 006 5.25v13.5A2.25 2.25 0 008.25 21h7.5A2.25 2.25 0 0018 18.75V8.25L12.75 3H10.5zm0 0v4.5a1.5 1.5 0 001.5 1.5h4.5" />
@@ -226,7 +221,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 
     <div class="kartu-angka">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3v18M5.5 7h13M5.5 7l-2.5 6a3 3 0 005 0L5.5 7zM18.5 7l-2.5 6a3 3 0 005 0l-2.5-6zM8 21h8" />
@@ -275,7 +270,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
                 </span>
               </div>
               <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
-                <div class="h-full rounded-full bg-merah-600" style={`width:${bagian}%`} />
+                <div class="h-full rounded-full bg-oranye-600" style={`width:${bagian}%`} />
               </div>
               <p class="mt-1 text-xs text-[var(--color-teks-lembut)]">{k.transaction_count} order</p>
             </li>
@@ -305,7 +300,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
                 </span>
               </div>
               <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
-                <div class={k.profit < 0 ? 'h-full rounded-full bg-red-400' : 'h-full rounded-full bg-merah-400'} style={`width:${lebar}%`} />
+                <div class={k.profit < 0 ? 'h-full rounded-full bg-red-400' : 'h-full rounded-full bg-oranye-600'} style={`width:${lebar}%`} />
               </div>
               <p class="mt-1 text-xs text-[var(--color-teks-lembut)]">
                 Omzet {rupiah(k.revenue)} − pokok {rupiah(k.cogs)}
@@ -347,41 +342,16 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
       {labelPeriode(saringan)} · {NAMA_BUTIR[butir].toLowerCase()}
     </p>
 
-    {/* Grafik batang tanpa JavaScript: tinggi dihitung saat render sebagai persen; lebih dari 31 batang boleh digeser mendatar agar tiap batang tetap terlihat. */}
-    <div class="overflow-x-auto">
-      <div class="flex h-48 items-end gap-1" style={titik.length > 31 ? `min-width:${titik.length * 1.25}rem` : undefined}>
-        {titik.map((t, i) => (
-          <div
-            class="flex h-full min-w-0 flex-1 flex-col justify-end gap-1.5"
-            title={`${labelButir(t.start, butir, true)}: omzet ${rupiah(t.revenue)}, laba kotor ${rupiah(t.revenue - t.cogs)}, ${t.transaction_count} order`}
-          >
-            <div class="flex h-full items-end justify-center gap-px">
-              <div class="w-2/5 max-w-4 rounded-t bg-merah-600" style={`height:${tinggi(t.revenue)}`} />
-              <div class="w-2/5 max-w-4 rounded-t bg-merah-300" style={`height:${tinggi(t.revenue - t.cogs)}`} />
-            </div>
-            {/* Label boleh meluber dari kolom batangnya yang sempit (jaraknya dijarangkan `langkahLabel`), dan di ponsel separuhnya disembunyikan agar tak bertumpuk. */}
-            <span
-              class:list={[
-                'flex h-4 whitespace-nowrap text-[0.6875rem] text-[var(--color-teks-lembut)]',
-                i === 0 ? 'justify-start' : i === titik.length - 1 ? 'justify-end' : 'justify-center',
-                (i / langkahLabel) % 2 === 1 && 'max-sm:invisible',
-              ]}
-            >
-              {i % langkahLabel === 0 ? labelSumbu(t.start, i) : ''}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <p class="mt-4 flex flex-wrap gap-4 text-xs text-[var(--color-teks-lembut)]">
-      <span class="flex items-center gap-1.5">
-        <span class="inline-block h-2.5 w-2.5 rounded-sm bg-merah-600" />Omzet
-      </span>
-      <span class="flex items-center gap-1.5">
-        <span class="inline-block h-2.5 w-2.5 rounded-sm bg-merah-300" />Laba kotor (omzet − harga pokok)
-      </span>
-    </p>
+    <GrafikArea
+      label={titik.map((t, i) => labelSumbu(t.start, i))}
+      keterangan={titik.map((t) => `${labelButir(t.start, butir, true)}: omzet ${rupiah(t.revenue)}, laba kotor ${rupiah(t.revenue - t.cogs)}, ${t.transaction_count} order`)}
+      seri={[
+        { nama: 'Omzet', nilai: titik.map((t) => t.revenue), warna: 'tinta' },
+        { nama: 'Laba kotor (omzet − harga pokok)', nilai: titik.map((t) => t.revenue - t.cogs), warna: 'oranye' },
+      ]}
+      berjalan={trenBerjalan}
+      ringkasan={`Omzet dan laba kotor ${labelPeriode(saringan).toLowerCase()}, ${NAMA_BUTIR[butir].toLowerCase()}; omzet total ${rupiah(summary.revenue)}.`}
+    />
 
     {
       butir === 'hour' ? (
@@ -465,7 +435,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
         expense_breakdown.length === 0 ? (
           <p class="py-12 text-center text-sm text-[var(--color-teks-lembut)]">
             Belum ada beban tercatat pada periode ini.
-            <a class="block font-medium text-merah-700 hover:underline" href={tautanBeban}>Catat gaji, sewa, listrik, dan lainnya →</a>
+            <a class="block font-medium text-oranye-700 hover:underline" href={tautanBeban}>Catat gaji, sewa, listrik, dan lainnya →</a>
           </p>
         ) : (
           <ul class="grid gap-x-10 gap-y-3 lg:grid-cols-2">
@@ -483,7 +453,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
                     </span>
                   </div>
                   <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
-                    <div class="h-full rounded-full bg-merah-400" style={`width:${bagian}%`} />
+                    <div class="h-full rounded-full bg-oranye-600" style={`width:${bagian}%`} />
                   </div>
                 </li>
               );
@@ -498,7 +468,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-garis)] px-5 py-4">
       <div>
         <h2 class="text-base font-bold">Produk Terlaris</h2>
-        <a class="text-xs font-medium text-merah-700 hover:underline" href={tautanProduk}>Laba per produk →</a>
+        <a class="text-xs font-medium text-oranye-700 hover:underline" href={tautanProduk}>Laba per produk →</a>
       </div>
 
       {/* Periode kartu ini terpisah dari saringan utama (metode bayar dan jenis pembeli ikut lewat input tersembunyi), dan `action="#produk-terlaris"` mengembalikan scroll ke kartu ini. */}
@@ -513,7 +483,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
         ) : (
           saringan.periode !== 'month' && <input type="hidden" name="periode" value={saringan.periode} />
         )}
-        <select class="kolom !py-2 !text-xs" name="top_periode" aria-label="Periode Produk Terlaris">
+        <select class="kolom kolom-pil !py-2 !text-xs" name="top_periode" aria-label="Periode Produk Terlaris">
           <option value="" selected={!saringan.top_periode}>
             Ikut saringan di atas
           </option>

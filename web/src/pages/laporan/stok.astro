@@ -56,7 +56,7 @@ const rincianRugi = KERUGIAN.map((a) => ({ ...a, slice: losses.find((l) => l.rea
 ---
 
 <AppShell judul="Laporan · Stok" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
   <SaringanPeriode saringan={saringan} />
 
   <div class="mb-6 grid gap-3 sm:grid-cols-3 sm:gap-4">

@@ -24,26 +24,18 @@ const menuTampil = MENU.filter((m) => bolehAkses(user.role, m.href));
 ---
 
 <AppShell judul={`Pengaturan · ${judul}`} user={user}>
-  <div class="flex flex-col gap-6 md:flex-row md:items-start">
-    <nav class="flex shrink-0 gap-1 overflow-x-auto md:w-48 md:flex-col md:overflow-visible">
-      {
-        menuTampil.map((m) => {
-          const aktif = path === m.href || path.startsWith(`${m.href}/`);
-          return (
-            <a
-              href={m.href}
-              aria-current={aktif ? 'page' : undefined}
-              class={aktif ? 'nav-tautan-aktif whitespace-nowrap' : 'nav-tautan whitespace-nowrap'}
-            >
-              {m.label}
-            </a>
-          );
-        })
-      }
-    </nav>
+  <nav slot="subnav" aria-label="Bagian pengaturan" class="flex gap-1.5 overflow-x-auto tanpa-scrollbar print:hidden">
+    {
+      menuTampil.map((m) => {
+        const aktif = path === m.href || path.startsWith(`${m.href}/`);
+        return (
+          <a href={m.href} aria-current={aktif ? 'page' : undefined} class={aktif ? 'nav-tautan-aktif' : 'nav-tautan'}>
+            {m.label}
+          </a>
+        );
+      })
+    }
+  </nav>
 
-    <div class="min-w-0 flex-1">
-      <slot />
-    </div>
-  </div>
+  <slot />
 </AppShell>

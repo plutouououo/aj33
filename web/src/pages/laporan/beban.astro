@@ -178,7 +178,7 @@ const tautanBatal = `${batal.pathname}${batal.search}`;
 ---
 
 <AppShell judul="Laporan · Beban" user={user}>
-  <TabLaporan saringan={saringan} />
+  <TabLaporan slot="subnav" saringan={saringan} />
 
   <Galat pesan={galat} class="mb-4" />
   {sukses && <p class="sukses mb-4">{sukses}</p>}
@@ -330,7 +330,7 @@ const tautanBatal = `${batal.pathname}${batal.search}`;
         <tbody>
           {
             daftar.data.map((e) => (
-              <tr class={e.id === nilai.id ? 'bg-merah-50' : undefined}>
+              <tr class={e.id === nilai.id ? 'bg-oranye-50' : undefined}>
                 <td data-judul class="whitespace-nowrap">{tanggal(e.expense_date)}</td>
                 <td data-label="Kategori">{e.category ?? 'Lainnya'}</td>
                 <td data-label="Keterangan" class="text-[var(--color-teks-lembut)]">{e.description ?? '—'}</td>

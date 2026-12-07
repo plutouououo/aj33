@@ -531,6 +531,16 @@ export interface Dashboard {
   stock_value: StockValue;
   recent_sales: SaleRow[];
   low_stock_products: LowStockProduct[];
+  /** Omzet dan order per hari, 30 hari sampai hari ini (titik terakhir belum lengkap). */
+  trend: Tren;
+}
+
+/** Isi lonceng notifikasi owner (`GET /reports/peringatan`): keadaan data sekarang yang perlu dibereskan. */
+export interface PeringatanToko {
+  low_stock_count: number;
+  out_of_stock_count: number;
+  packs_without_size: number;
+  batches_without_cost: number;
 }
 
 export interface SalesSummary {

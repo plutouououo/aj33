@@ -186,10 +186,12 @@ function kenaTab(p: Product, varian: Product[], t: Tab): boolean {
   if (t === 'aktif') return p.is_active;
   if (t === 'nonaktif') return !p.is_active;
   if (t === 'kanal-kosong') return kanalKosong(p, varian);
-  const stok = stokInduk(p, varian);
-  if (t === 'habis') return stok.habis;
-  if (t === 'menipis') return stok.menipis;
-  return true;
+  if (t !== 'habis' && t !== 'menipis') return true;
+  // Produk atau varian nonaktif tak perlu restock; aturannya harus sama dengan `reports::repo::restock` yang mengisi lonceng.
+  const varianAktif = varian.filter((v) => v.is_active);
+  if (!p.is_active || (varian.length > 0 && varianAktif.length === 0)) return false;
+  const stok = stokInduk(p, varianAktif);
+  return t === 'habis' ? stok.habis : stok.menipis;
 }
 
 // Pencarian sudah diterapkan backend; baris di daftar selalu induk (varian yang cocok tapi induknya tidak ikut terbuang oleh filter `!p.parent_id`).
@@ -256,7 +258,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
         <span
           class:list={[
             'lencana ml-1.5',
-            t.nilai === tab ? 'bg-white/25 text-white' : 'bg-stone-100 text-stone-600',
+            t.nilai === tab ? 'bg-white/25 text-white' : 'bg-[var(--color-ceruk)] text-[var(--color-teks-lembut)]',
           ]}
         >
           {hitungTab(t.nilai)}
@@ -334,13 +336,13 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
       </select>
     </div>
 
-    <label class="flex min-h-11 items-center gap-2 self-end text-sm text-stone-700">
+    <label class="flex min-h-11 items-center gap-2 self-end text-sm text-[var(--color-teks)]">
       <input
         type="checkbox"
         name="hanya_menipis"
         value="1"
         checked={hanyaMenipis}
-        class="h-4 w-4 accent-merah-600"
+        class="h-4 w-4 accent-oranye-600"
       />
       Stok menipis saja
     </label>
@@ -374,9 +376,9 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
       return (
         <li>
           <a class="flex min-h-11 items-center gap-3 px-3 py-3" href={`/produk/${p.id}${bawaSaringan}`}>
-            <span class="foto-produk h-12 w-12 shrink-0 rounded-lg border">
+            <span class="foto-produk h-12 w-12 shrink-0 rounded-ceruk border">
               {p.image_url && (
-                <img src={fotoKecil(p.image_url)} alt="" loading="lazy" decoding="async" class="h-full w-full rounded-lg object-cover" />
+                <img src={fotoKecil(p.image_url)} alt="" loading="lazy" decoding="async" class="h-full w-full rounded-ceruk object-cover" />
               )}
             </span>
             <span class="min-w-0 flex-1">
@@ -389,7 +391,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
                 {!p.is_active && <span class="ml-1 lencana-nonaktif">Nonaktif</span>}
               </span>
             </span>
-            <span class="text-sm font-medium text-merah-700">{pemilik ? 'Edit' : 'Lihat'}</span>
+            <span class="text-sm font-medium text-oranye-700">{pemilik ? 'Edit' : 'Lihat'}</span>
           </a>
         </li>
       );
@@ -448,7 +450,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
                         type="checkbox"
                         name="pilih_id"
                         value={p.id}
-                        class="h-4 w-4 accent-merah-600"
+                        class="h-4 w-4 accent-oranye-600"
                         data-pilih-baris
                         aria-label={`Pilih ${p.name}`}
                       />
@@ -471,7 +473,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
                         <span class="block text-xs text-[var(--color-teks-lembut)]">{atribut}</span>
                       )}
                       {catatan && (
-                        <span class="mt-0.5 block text-xs font-semibold text-merah-700">
+                        <span class="mt-0.5 block text-xs font-semibold text-oranye-700">
                           Harga kanal belum lengkap
                         </span>
                       )}
@@ -545,7 +547,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
                 const vMenipis = v.stock_qty > 0 && v.stock_qty <= v.low_stock_threshold;
                 const vHabis = v.stock_qty <= 0;
                 return (
-                  <tr class="bg-stone-50/60">
+                  <tr class="bg-[var(--color-ceruk)]">
                     {pemilik && <td />}
                     <td class="pl-8">
                       <span class="block text-sm font-medium">{v.name}</span>

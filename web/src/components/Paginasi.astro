@@ -8,7 +8,7 @@ interface Props {
 }
 
 const { halaman, halamanTerakhir, tautan, ringkas = false } = Astro.props;
-const kelas = ringkas ? 'tombol-halus !px-3 !py-2 !text-xs' : 'tombol-halus';
+const kelas = ringkas ? 'tombol-halus !px-3 !py-2 !text-xs rounded-full' : 'tombol-halus rounded-full';
 ---
 
 {
@@ -22,7 +22,7 @@ const kelas = ringkas ? 'tombol-halus !px-3 !py-2 !text-xs' : 'tombol-halus';
         <span class:list={[kelas, 'opacity-40']}>← Sebelumnya</span>
       )}
 
-      <span class:list={['px-2 tabular-nums text-[var(--color-teks-lembut)]', ringkas && 'text-xs']}>
+      <span class:list={['rounded-full bg-[var(--color-ceruk)] px-3 py-1 tabular-nums text-[var(--color-teks-lembut)]', ringkas && 'text-xs']}>
         {halaman} / {halamanTerakhir}
       </span>
 

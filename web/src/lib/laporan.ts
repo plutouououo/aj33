@@ -153,6 +153,14 @@ export function labelButir(start: string, butir: 'hour' | 'day' | 'month', lengk
   return lengkap ? `${hari} ${BULAN[bulan - 1]} ${tahun}` : `${hari} ${BULAN[bulan - 1]}`;
 }
 
+/** Butir yang memuat saat ini (jam, hari, atau bulan berjalan) masih bertambah, jadi grafik mengarsirnya alih-alih menampilkannya sebagai penurunan. */
+export function butirBerjalan(start: string, butir: 'hour' | 'day' | 'month'): boolean {
+  // `sv-SE` memberi `2026-11-30 14:05:00`, sama bentuknya dengan `start` (zona toko tanpa zona).
+  const sekarang = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T');
+  const panjang = butir === 'hour' ? 13 : butir === 'day' ? 10 : 7;
+  return start.slice(0, panjang) === sekarang.slice(0, panjang);
+}
+
 /** `2026-11-05` menjadi `5 Nov 2026`. */
 function labelTanggal(nilai: string): string {
   const [tahun, bulan, hari] = nilai.split('-').map(Number);

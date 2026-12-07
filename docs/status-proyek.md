@@ -31,8 +31,8 @@ Browser **tidak pernah** memanggil backend langsung; semua panggilan API
 terjadi di dalam server Astro saat merender. Sesi disimpan di cookie httpOnly
 `aj33_sesi`.
 
-Seluruh form memakai POST HTML biasa. JavaScript dipakai untuk tombol ciutkan
-sidebar dan — sebagai satu-satunya pengecualian yang disetujui — untuk
+Seluruh form memakai POST HTML biasa. JavaScript dipakai untuk paginasi tanpa
+muat ulang dan — sebagai satu-satunya pengecualian yang disetujui — untuk
 mempercepat halaman kasir, yang **tetap berfungsi penuh tanpa JS**.
 
 ## Produksi
@@ -123,6 +123,33 @@ berkurang hanya saat serah-terima.
 **Perombakan UI** — palet oranye diganti merah bata, topbar diganti sidebar
 berkelompok, halaman produk dibangun ulang (saringan, tabel berkepala merah,
 paginasi). Ditulis di `panduan-ui.md`.
+
+**Perombakan UI kedua (30 Nov 2026)** — mengikuti gambar referensi di Figma
+(*punya putri*, node "Referensi") dan logo baru (kantong belanja oranye
+berkepala ayam, `web/public/merek/`). Sidebar diganti **rel ikon bulat** di kiri
+(aktif = lingkaran tinta, nama lewat tooltip) dan sub-menu halaman jadi **pil
+di topbar**; di ponsel tetap bilah tab bawah + laci menu checkbox yang
+kini muncul dari bawah. Judul halaman pindah dari topbar ke badan halaman,
+didahului slot `remah`; kasir memakai `judulTersembunyi` supaya tinggi
+layarnya tetap pas. Palet **kembali ke oranye** (`oranye-500` `#f68927`, warna
+logo) — masalah kontras yang dulu membuat oranye ditinggalkan dijawab dengan
+teks tinta di atas oranye dan `oranye-700` untuk teks/tautan; tinta `#18181b`
+jadi warna struktur (pil aktif, kartu sorot, kepala panel kasir). Kuning status
+diganti kuning murni agar tak tertukar dengan oranye. Kartu radius 24px tanpa
+garis, tombol/pil/lencana `rounded-full`, kepala tabel abu. Font **Plus Jakarta
+Sans** di-host sendiri (paket `@fontsource-variable`), menggantikan aturan
+"tanpa webfont". Ikon PWA dibuat ulang dari logo (apple-touch 180 dan
+maskable berlatar krem, lencana notifikasi putih monokrom), `ikon.svg` lama
+dihapus, cache service worker naik ke `aj33-v3`. Mode gelap ditunda. Logo di
+Figma hanya raster 435×519 (SVG-nya membungkus PNG), jadi favicon memakai PNG.
+
+Tambahan dari inspirasi 21st.dev (hanya ide, tanpa kode React): grafik area
+SVG di server (`GrafikArea`, `d3-shape`/`d3-scale`) menggantikan batang di
+Dasbor dan Laporan, batang mini tujuh hari di kartu omzet, dan lonceng
+notifikasi owner di topbar. Backend menambah `trend` (30 hari, memakai ulang
+`repo::tren`) di `GET /dashboard` dan endpoint `GET /reports/peringatan` (stok
+menipis, stok habis, pack tanpa ukuran, batch tanpa harga beli), dibaca `AppShell` di
+setiap render halaman untuk owner.
 
 **Harga per marketplace + lokasi penyimpanan** (migrasi `0005`) — kolom
 `price_shopee`, `price_tiktok` (mencakup Tokopedia, satu kanal), dan
@@ -677,11 +704,6 @@ prepared statement, dan sqlx memakainya untuk tiap query.
   "segera hadir" — belum ada endpoint backend untuk connect/disconnect
   Shopee/TikTok Shop maupun baca status koneksinya dari tabel `platforms`.
 - Import dan Mapping produk belum punya endpoint.
-- **Kasir belum layak di ponsel.** Sidebar selalu memakan 15rem dan `AppShell`
-  tidak punya tombol hamburger maupun breakpoint, jadi di layar 360px hanya
-  tersisa ~120px untuk isi. Perbaikan terkecilnya satu media query yang
-  memaksa sidebar jadi rel ikon di bawah 768px — tapi itu mengubah tata letak
-  semua halaman dan membuat tombol "Ciutkan" tidak berfungsi di layar kecil.
 - **Daftar produk di kasir dibatasi 200 baris** (`LIMIT_MAKS`). Begitu katalog
   jual melewati 200, sisanya hanya muncul lewat pencarian; halamannya memberi
   keterangan, bukan paginasi.

@@ -113,7 +113,7 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
 ---
 
 <AppShell judul="Tambah Produk Baru" user={user}>
-  <nav class="remah" aria-label="Remah roti">
+  <nav slot="remah" class="remah" aria-label="Remah roti">
     <a href={kembali}>Produk</a>
     <span aria-hidden="true">›</span>
     <span aria-current="page">Tambah Produk Baru</span>
@@ -200,11 +200,11 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
       {terpilih.length > 0 && (
         <div class="mb-4">
           <p class="label">Varian terpilih ({terpilih.length})</p>
-          <ul class="divide-y divide-[var(--color-garis-lembut)] rounded-lg border border-[var(--color-garis-lembut)]">
+          <ul class="divide-y divide-[var(--color-garis-lembut)] rounded-ceruk border border-[var(--color-garis-lembut)]">
             {terpilih.map((p) => (
               <li>
                 <label class="flex min-h-11 items-start gap-3 px-3 py-2.5">
-                  <input type="checkbox" name="variant_ids" value={p.id} checked class="mt-1 h-4 w-4 accent-merah-600" />
+                  <input type="checkbox" name="variant_ids" value={p.id} checked class="mt-1 h-4 w-4 accent-oranye-600" />
                   <span class="min-w-0 flex-1">
                     <span class="block font-medium">{p.name}</span>
                     <span class="block font-mono text-xs text-[var(--color-teks-samar)]">{p.sku ?? '—'} · stok {p.stock_qty}</span>
@@ -226,7 +226,7 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
           {hasilCari.length === 0 ? (
             <p class="py-4 text-sm text-[var(--color-teks-lembut)]">Tidak ada produk yang cocok.</p>
           ) : (
-            <ul class="divide-y divide-[var(--color-garis-lembut)] rounded-lg border border-[var(--color-garis-lembut)]">
+            <ul class="divide-y divide-[var(--color-garis-lembut)] rounded-ceruk border border-[var(--color-garis-lembut)]">
               {hasilCari.map((p) => {
                 const tolak = alasanTolak(p);
                 return (
@@ -237,7 +237,7 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
                         name="variant_ids"
                         value={p.id}
                         disabled={tolak !== null}
-                        class="mt-1 h-4 w-4 accent-merah-600"
+                        class="mt-1 h-4 w-4 accent-oranye-600"
                       />
                       <span class="min-w-0 flex-1">
                         <span class="block font-medium">{p.name}</span>
@@ -246,7 +246,7 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
                           Teks variasi Shopee: {p.seo_name ?? '— belum diisi —'}
                         </span>
                         {tolak && (
-                          <span class="block text-xs font-semibold text-merah-700">
+                          <span class="block text-xs font-semibold text-oranye-700">
                             {tolak.teks}
                             {tolak.tautan && (
                               <Fragment>

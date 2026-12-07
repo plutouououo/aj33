@@ -1,37 +1,54 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
-/* Sistem visual AJ33 (rujukan docs/panduan-ui.md); `merah-*` untuk merek/aksi utama dan `bahaya` (red-600) khusus galat dan aksi merusak, jangan ditukar. */
+/* Sistem visual AJ33 (rujukan docs/panduan-ui.md); oranye merek untuk aksi utama, tinta untuk struktur, merah `bahaya` khusus galat dan aksi merusak, jangan ditukar. */
 @theme {
-  /* Merek: bata tua. 600 untuk tombol, 800 untuk kepala tabel. */
-  --color-merah-50: #fdf2f1;
-  --color-merah-100: #fbe4e1;
-  --color-merah-200: #f5c6c0;
-  --color-merah-300: #eb9f95;
-  --color-merah-400: #d96a5c;
-  --color-merah-500: #c4453a;
-  --color-merah-600: #b02a20;
-  --color-merah-700: #96231b;
-  --color-merah-800: #7c1d17;
-  --color-merah-900: #641814;
+  /* Oranye merek (logo #F68927 = 500); putih di atas 500/600 gagal AA, jadi tombol oranye berteks tinta dan teks/tautan oranye memakai 700. */
+  --color-oranye-50: #fff6ed;
+  --color-oranye-100: #feead5;
+  --color-oranye-200: #fdd2aa;
+  --color-oranye-300: #fbb475;
+  --color-oranye-400: #f99b47;
+  --color-oranye-500: #f68927;
+  --color-oranye-600: #e06e0c;
+  --color-oranye-700: #aa4d09;
+  --color-oranye-800: #8c3f0d;
+  --color-oranye-900: #713510;
+  --color-oranye-950: #3f1a06;
 
-  /* Kuning hanya untuk status "menunggu tindakan"; luminansinya tinggi jadi selalu berpasangan dengan teks gelap. */
-  --color-kuning-50: #fffbeb;
-  --color-kuning-100: #fef3c7;
-  --color-kuning-500: #f59e0b;
-  --color-kuning-700: #b45309;
+  /* Tinta: warna struktur (pil aktif, kartu sorot, tooltip, kepala panel kasir); teks putih di atasnya 17:1. */
+  --color-tinta: #18181b;
+  --color-tinta-lembut: #27272a;
 
-  /* Netral: latar abu sangat muda supaya kartu putih punya tepi tanpa bayangan tebal. */
-  --color-dasar: #f7f7f8;
+  /* Kuning murni hanya untuk status "menunggu tindakan", sengaja jauh dari oranye merek agar tak tertukar. */
+  --color-kuning-50: #fefce8;
+  --color-kuning-100: #fef9c3;
+  --color-kuning-500: #eab308;
+  --color-kuning-700: #713f12;
+
+  /* Netral abu dingin: kartu putih di atas dasar abu punya tepi tanpa garis atau bayangan tebal. */
+  --color-dasar: #f4f4f5;
   --color-permukaan: #ffffff;
-  --color-garis: #e8e6e4;
-  --color-garis-lembut: #f1efee;
+  --color-ceruk: #f4f4f5;
+  --color-ceruk-tekan: #ececee;
+  --color-garis: #e4e4e7;
+  --color-garis-lembut: #efeff1;
 
-  --color-teks: #1c1917;
-  --color-teks-lembut: #78716c;
-  --color-teks-samar: #78716c;
+  --color-teks: #18181b;
+  --color-teks-lembut: #65656d;
+  --color-teks-samar: #65656d;
 
-  /* Lebar sidebar dipakai layout dan tombol ciutkan, jadi satu angka saja. */
-  --lebar-sidebar: 15rem;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, Arial, sans-serif;
+
+  --radius-kartu: 1.5rem;
+  --radius-ceruk: 1rem;
+
+  --shadow-kartu: 0 1px 2px rgb(24 24 27 / 0.04);
+  --shadow-apung: 0 12px 32px -8px rgb(24 24 27 / 0.18);
+
+  /* Lebar rel ikon menu utama di kiri (md ke atas); kolom isi bergeser sebesar ini. */
+  --lebar-rel: 5rem;
 
   /* Tinggi topbar tetap (bukan mengikuti isi) karena elemen sticky lain bergeser sebesar itu agar tak tertutup. */
   --tinggi-topbar: 4.5rem;
@@ -55,20 +72,19 @@
 
   body {
     margin: 0;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-      "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-sans);
   }
 
   /* Fokus keyboard harus selalu terlihat agar pengguna Tab tidak kehilangan posisi. */
   :focus-visible {
-    outline: 2px solid var(--color-merah-600);
+    outline: 2px solid var(--color-oranye-700);
     outline-offset: 2px;
   }
 }
 
 /* `tombol` dan `lencana` berupa @utility karena `@apply` di Tailwind v4 hanya menerima utility, sehingga varian bisa dibangun di atasnya. */
 @utility tombol {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5
          text-sm font-semibold transition-colors
          disabled:cursor-not-allowed disabled:opacity-50;
 }
@@ -88,16 +104,27 @@
 
   /* Aksi utama halaman, satu saja per layar agar tidak ada dua "yang ini dulu". */
   .tombol-utama {
-    @apply tombol bg-merah-600 text-white hover:bg-merah-700;
+    @apply tombol bg-oranye-500 text-tinta hover:bg-oranye-400;
+  }
+
+  /* Aksi sekunder yang tetap kuat (mis. "Perbarui keranjang"); pil tinta seperti item aktif, tidak bersaing dengan oranye aksi utama. */
+  .tombol-tinta {
+    @apply tombol bg-tinta text-white hover:bg-tinta-lembut;
+  }
+
+  /* Tombol ikon bulat 44 px (pojok kartu, aksi topbar); selalu butuh `aria-label` karena tak berteks. */
+  .tombol-ikon {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--color-ceruk)]
+           text-[var(--color-teks)] transition-colors hover:bg-[var(--color-ceruk-tekan)];
   }
 
   /* Aksi pendamping yang setara pentingnya (mis. "Import" di sebelah "Tambah"): sama besar tapi tidak menarik mata lebih dulu. */
   .tombol-halus {
-    @apply tombol border border-[var(--color-garis)] bg-white text-stone-700
-           hover:border-merah-200 hover:bg-merah-50 hover:text-merah-700;
+    @apply tombol border border-[var(--color-garis)] bg-white text-[var(--color-teks)]
+           hover:bg-[var(--color-ceruk)];
   }
 
-  /* Aksi merusak yang tak bisa dibatalkan, memakai merah bahaya bukan merah merek. */
+  /* Aksi merusak yang tak bisa dibatalkan, memakai merah bahaya bukan oranye merek. */
   .tombol-bahaya {
     @apply tombol bg-red-600 text-white hover:bg-red-700;
   }
@@ -105,40 +132,56 @@
   /* Aksi di dalam baris tabel, kecil dan kalem agar tak bersaing dengan isi barisnya. */
   .aksi-baris {
     @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5
-           rounded-md px-2 py-1 text-sm text-stone-500 transition-colors hover:bg-merah-50 hover:text-merah-700
+           rounded-full px-2.5 py-1 text-sm text-[var(--color-teks-lembut)] transition-colors hover:bg-[var(--color-ceruk)] hover:text-[var(--color-teks)]
            disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent
-           disabled:hover:text-stone-500;
+           disabled:hover:text-[var(--color-teks-lembut)];
   }
 
   /* `<summary>` yang tampil sebagai tombol; `list-none` tak cukup karena Safari menggambar segitiganya lewat pseudo-element sendiri. */
   summary.tombol-utama::-webkit-details-marker,
-  summary.tombol-halus::-webkit-details-marker {
+  summary.tombol-halus::-webkit-details-marker,
+  summary.tombol-tinta::-webkit-details-marker {
     display: none;
   }
 
   /* --- Wadah -------------------------------------------------------- */
 
+  /* Kartu tanpa garis: tepinya muncul dari kontras putih di atas dasar abu; garis hanya saat dicetak karena kertas putih. */
   .kartu {
-    @apply rounded-xl border border-[var(--color-garis)] bg-[var(--color-permukaan)]
-           p-5 shadow-sm;
+    @apply rounded-kartu bg-[var(--color-permukaan)] p-5 shadow-kartu md:p-6 print:border print:border-[var(--color-garis)];
   }
 
   /* Kartu tanpa padding untuk isi yang mengatur paddingnya sendiri (tabel, daftar berpembatas). */
   .kartu-rapat {
-    @apply overflow-hidden rounded-xl border border-[var(--color-garis)]
-           bg-[var(--color-permukaan)] shadow-sm;
+    @apply overflow-hidden rounded-kartu bg-[var(--color-permukaan)] shadow-kartu
+           print:border print:border-[var(--color-garis)];
   }
 
   /* Kartu satu angka (keterangan di atas, angka di bawah) agar angka sejajar sebaris dan mudah dibandingkan, dipakai di dasbor dan laporan. */
   .kartu-angka {
-    @apply flex flex-col gap-1 rounded-xl border border-[var(--color-garis)]
-           bg-[var(--color-permukaan)] p-5 shadow-sm;
+    @apply flex flex-col gap-1.5 rounded-kartu bg-[var(--color-permukaan)] p-5 shadow-kartu
+           print:border print:border-[var(--color-garis)];
+  }
+  /* Kartu angka sorotan (satu per layar, mis. omzet): tinta berteks putih, label dan bantu dilunakkan tapi tetap di atas 4.5:1. */
+  .kartu-sorot {
+    @apply bg-tinta text-white;
+  }
+  .kartu-sorot :is(.kartu-angka-label, .kartu-angka-bantu) {
+    @apply text-white/75;
+  }
+  .kartu-sorot .ikon-kartu {
+    @apply bg-white/10 text-white;
+  }
+  /* Kotak ikon di label kartu angka: lingkaran ceruk, ikon tinta. */
+  .ikon-kartu {
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--color-ceruk)]
+           text-[var(--color-teks)];
   }
   .kartu-angka-label {
     @apply flex items-center gap-2 text-sm text-[var(--color-teks-lembut)];
   }
   .kartu-angka-nilai {
-    @apply text-2xl font-bold tabular-nums;
+    @apply text-2xl font-bold tracking-tight tabular-nums md:text-3xl;
   }
   /* Baris ketiga opsional: pembanding atau rincian kecil di bawah angka. */
   .kartu-angka-bantu {
@@ -162,36 +205,40 @@
     }
   }
 
-  /* Pil naik/turun di ringkasan laporan; "turun" memakai `red-600` seperti "bahaya", bukan `merah-*` merek, agar tak terbaca sebagai warna aksi utama. */
+  /* Pil naik/turun di ringkasan laporan; "turun" memakai merah bahaya, bukan oranye merek, agar tak terbaca sebagai warna aksi. */
   .lencana-naik {
-    @apply lencana bg-emerald-50 text-emerald-700;
+    @apply lencana bg-green-100 text-green-800;
   }
   .lencana-turun {
-    @apply lencana bg-red-50 text-red-600;
+    @apply lencana bg-red-100 text-red-700;
   }
 
   /* --- Kolom isian --------------------------------------------------- */
 
   .kolom {
-    @apply min-h-11 w-full rounded-lg border border-[var(--color-garis)] bg-white px-3 py-2.5
-           text-sm text-stone-900 placeholder:text-[var(--color-teks-samar)]
-           focus:border-merah-500 focus:outline-none focus:ring-2 focus:ring-merah-100;
+    @apply min-h-11 w-full rounded-ceruk border border-[var(--color-garis)] bg-white px-3.5 py-2.5
+           text-sm text-[var(--color-teks)] placeholder:text-[var(--color-teks-samar)]
+           focus:border-oranye-700 focus:outline-none focus:ring-4 focus:ring-oranye-100;
+  }
+  /* Isian ringkas di bilah saringan (tanggal, pilihan periode) berbentuk pil seperti chip referensi; tetap elemen asli. */
+  .kolom-pil {
+    @apply rounded-full px-4;
   }
 
   .label {
-    @apply mb-1.5 block text-sm font-medium text-stone-700;
+    @apply mb-1.5 block text-sm font-medium text-[var(--color-teks)];
   }
 
   /* --- Tabel --------------------------------------------------------- */
 
-  /* Kepala tabel merah merek pekat berteks putih; kontras tinggi memisahkan judul kolom dari ratusan baris tanpa garis tebal. */
+  /* Kepala tabel berlatar ceruk dan huruf kapital kecil; oranye disisakan untuk aksi, bukan struktur. */
   .tabel {
     @apply w-full border-collapse text-sm;
   }
 
   .tabel thead th {
-    @apply bg-merah-800 px-4 py-3 text-left text-xs font-semibold uppercase
-           tracking-wider text-white first:rounded-tl-lg last:rounded-tr-lg;
+    @apply bg-[var(--color-ceruk)] px-4 py-3 text-left text-xs font-semibold uppercase
+           tracking-wider text-[var(--color-teks-lembut)];
   }
 
   .tabel tbody td {
@@ -204,7 +251,7 @@
   }
 
   .tabel tbody tr:hover td {
-    @apply bg-merah-50/40;
+    @apply bg-oranye-50/60;
   }
 
   /* Tautan dan tombol di sel punya area sentuh 44 px; `-my-3` sama dengan padding vertikal sel sehingga tinggi baris tidak membesar. */
@@ -228,7 +275,7 @@
       @apply block;
     }
     .tabel-kartu tbody tr {
-      @apply border-b border-dashed border-[var(--color-garis)] px-4 py-3 last:border-b-0;
+      @apply mx-3 my-2 rounded-ceruk bg-[var(--color-ceruk)] px-4 py-3;
     }
     .tabel-kartu tbody td {
       @apply flex items-baseline justify-between gap-4 border-0 px-0 py-1.5 text-right;
@@ -254,6 +301,23 @@
     }
   }
 
+  /* Daftar ringkas di dalam kartu (penjualan terakhir, stok menipis): tiap baris sub-kartu ceruk, bukan tabel bergaris. */
+  .daftar-ceruk {
+    @apply flex flex-col gap-2;
+  }
+  .baris-ceruk {
+    @apply flex items-center gap-3 rounded-ceruk bg-[var(--color-ceruk)] px-4 py-3;
+  }
+
+  /* Arsir diagonal untuk data belum lengkap (periode berjalan) di grafik, membedakan tanpa bergantung pada warna. */
+  .arsir {
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--color-zinc-300) 0 3px,
+      var(--color-zinc-100) 3px 7px
+    );
+  }
+
   /* Kolom angka rata kanan dan tabular supaya digit sejajar dan selisih besaran terlihat. */
   .sel-angka {
     @apply text-right tabular-nums;
@@ -261,62 +325,94 @@
 
   /* --- Lencana status ------------------------------------------------ */
 
-  /* Warna status konsisten: kuning menunggu, merah merek berjalan, hijau selesai, merah bahaya gagal (tiket, pesanan, produk, stok). */
+  /* Warna status konsisten: kuning menunggu, oranye berjalan, hijau selesai, merah gagal; titik di depan membedakan status tanpa bergantung pada warna saja. */
   .lencana-perlu-tindakan {
     @apply lencana bg-kuning-100 text-kuning-700;
   }
   .lencana-berjalan {
-    @apply lencana bg-merah-100 text-merah-700;
+    @apply lencana bg-oranye-100 text-oranye-800;
   }
   .lencana-selesai {
-    @apply lencana bg-emerald-100 text-emerald-700;
+    @apply lencana bg-green-100 text-green-800;
   }
   .lencana-gagal {
     @apply lencana bg-red-100 text-red-700;
   }
   /* Bukan status kerja melainkan "dimatikan", jadi abu agar tidak terbaca sebagai peringatan. */
   .lencana-nonaktif {
-    @apply lencana bg-stone-100 text-stone-500;
+    @apply lencana bg-[var(--color-ceruk)] text-zinc-600;
+  }
+  :is(.lencana-perlu-tindakan, .lencana-berjalan, .lencana-selesai, .lencana-gagal, .lencana-nonaktif)::before {
+    content: '';
+    @apply mr-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current;
   }
 
   /* --- Pesan --------------------------------------------------------- */
 
   .galat {
-    @apply rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800;
+    @apply rounded-ceruk border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800;
   }
 
   .sukses {
-    @apply rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm
-           text-emerald-800;
+    @apply rounded-ceruk border border-green-200 bg-green-50 px-4 py-3 text-sm
+           text-green-800;
   }
 
-  /* --- Navigasi sisi -------------------------------------------------- */
+  /* --- Navigasi pil ---------------------------------------------------- */
 
   .nav-judul {
     @apply px-3 pb-1.5 pt-5 text-xs font-semibold uppercase tracking-wider
            text-[var(--color-teks-samar)];
   }
 
+  /* Menu atas dan sub-navigasi (laporan, pelanggan, pengaturan) berupa pil putih; yang aktif pil tinta seperti referensi. */
   .nav-tautan {
-    @apply flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium
-           text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900;
+    @apply flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-4 py-2.5
+           text-sm font-medium text-[var(--color-teks)] transition-colors hover:bg-[var(--color-ceruk-tekan)];
+  }
+  .nav-tautan-aktif {
+    @apply flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-tinta px-4 py-2.5
+           text-sm font-semibold text-white;
   }
 
-  /* Halaman aktif ditandai latar merah muda dan teks merah pekat sekaligus, karena latar saja terlalu samar di layar toko yang terang. */
-  .nav-tautan-aktif {
-    @apply flex items-center gap-3 rounded-lg bg-merah-50 px-3 py-2.5 text-sm
-           font-semibold text-merah-700;
+  /* Rel ikon menu utama seperti referensi: tombol bulat putih, aktif lingkaran tinta; nama menu muncul sebagai tooltip saat hover atau fokus keyboard. */
+  .rel-tautan {
+    @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white
+           text-[var(--color-teks)] transition-colors hover:bg-[var(--color-ceruk-tekan)];
+  }
+  .rel-tautan[aria-current='page'] {
+    @apply bg-tinta text-white;
+  }
+  .rel-label {
+    @apply pointer-events-none absolute left-full top-1/2 z-40 ml-3 -translate-y-1/2 whitespace-nowrap
+           rounded-full bg-tinta px-3 py-1.5 text-xs font-semibold text-white opacity-0
+           shadow-apung transition-opacity;
+  }
+  .rel-tautan:hover .rel-label,
+  .rel-tautan:focus-visible .rel-label {
+    @apply opacity-100;
+  }
+  /* Jumlah peringatan di pojok lonceng notifikasi; oranye berteks tinta, cincin dasar memisahkannya dari tombol. */
+  .lencana-menu {
+    @apply absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-oranye-500 px-1
+           text-[0.625rem] font-bold tabular-nums leading-none text-tinta ring-2 ring-[var(--color-dasar)];
   }
 
   /* --- Bilah tab bawah ponsel ------------------------------------------ */
 
-  /* Ikon di atas label, target sentuh setinggi isi bilah (di atas ruang kosong dasarnya); aktif memakai merah merek seperti `.nav-tautan-aktif`. */
+  /* Ikon di atas label, target sentuh setinggi isi bilah (di atas ruang kosong dasarnya); ikon tab aktif dibungkus pil tinta seperti `.nav-tautan-aktif`. */
   .tab-bawah {
-    @apply flex flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium
-           text-stone-500;
+    @apply relative flex flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium
+           text-[var(--color-teks-lembut)];
+  }
+  .tab-bawah > svg {
+    @apply box-content rounded-full px-3.5 py-1;
   }
   .tab-bawah-aktif {
-    @apply font-semibold text-merah-700;
+    @apply font-semibold text-[var(--color-teks)];
+  }
+  .tab-bawah-aktif > svg {
+    @apply bg-tinta text-white;
   }
 
   /* --- Remah roti ----------------------------------------------------- */
@@ -327,7 +423,7 @@
            text-[var(--color-teks-lembut)];
   }
   .remah a {
-    @apply rounded hover:text-merah-700 hover:underline;
+    @apply rounded hover:text-oranye-700 hover:underline;
   }
   .remah [aria-current='page'] {
     @apply font-medium text-[var(--color-teks)];
@@ -350,7 +446,8 @@
     @apply inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2
            border-transparent px-3 text-sm font-medium
            text-[var(--color-teks-lembut)] transition-colors
-           hover:border-merah-200 hover:text-merah-700;
+           hover:border-[var(--color-garis)] hover:text-[var(--color-teks)]
+           aria-[current]:border-tinta aria-[current]:text-[var(--color-teks)];
   }
 
   /* Sasaran lompatan memakai scroll-margin agar judul tak tertutup bilah tab; `:target` menyorot bagian tujuan, bukan tabnya (lihat panduan-ui.md). */
@@ -358,7 +455,7 @@
     scroll-margin-top: calc(var(--tinggi-topbar) + var(--tinggi-bilah-tab) + 1rem);
   }
   .sasaran-bagian:target {
-    @apply ring-2 ring-merah-100;
+    @apply ring-4 ring-oranye-100;
   }
 
   /* --- Bilah aksi menempel -------------------------------------------- */
@@ -392,24 +489,24 @@
 
   /* Kategori di kasir dipilih dengan satu ketukan (bukan `<select>`) karena memilih dari daftar gulung sambil memegang barang terlalu lambat; barisnya menggulung mendatar. */
   .pil-diam {
-    @apply pil border-[var(--color-garis)] bg-white text-stone-600
-           hover:border-merah-200 hover:bg-merah-50 hover:text-merah-700;
+    @apply pil border-transparent bg-[var(--color-ceruk)] text-[var(--color-teks)]
+           hover:bg-[var(--color-ceruk-tekan)];
   }
   .pil-aktif {
-    @apply pil border-merah-600 bg-merah-600 text-white;
+    @apply pil border-tinta bg-tinta text-white;
   }
 
   /* --- Kartu produk kasir ---------------------------------------------- */
 
   /* Satu kartu = satu barang yang bisa dijual; seluruh blok infonya adalah target ketuk "pilih batch", tanpa aksi lain selain detail dan panel batch. */
   .kartu-produk {
-    @apply relative flex flex-col overflow-hidden rounded-xl border
-           border-[var(--color-garis)] bg-[var(--color-permukaan)] shadow-sm
+    @apply relative flex flex-col overflow-hidden rounded-ceruk border-2
+           border-transparent bg-[var(--color-permukaan)] shadow-kartu
            transition-colors;
   }
   .kartu-produk-terpilih {
-    @apply relative flex flex-col overflow-hidden rounded-xl border-2 border-merah-600
-           bg-merah-50 shadow-sm transition-colors;
+    @apply relative flex flex-col overflow-hidden rounded-ceruk border-2 border-oranye-500
+           bg-oranye-50 shadow-kartu transition-colors;
   }
 
   /* Jendela foto tanpa `image_url` menampilkan garis miring samar dengan tinggi sama, supaya barisan kartu tak bergerigi. */
@@ -417,8 +514,8 @@
     @apply relative block h-24 border-b border-[var(--color-garis-lembut)];
     background-image: repeating-linear-gradient(
       135deg,
-      var(--color-stone-100) 0 8px,
-      var(--color-stone-50) 8px 16px
+      var(--color-zinc-100) 0 8px,
+      var(--color-zinc-50) 8px 16px
     );
   }
   .foto-sku {
@@ -428,7 +525,7 @@
   /* Jumlah pack di keranjang ditempel di foto agar terbaca saat memindai barisan kartu. */
   .lencana-jumlah {
     @apply absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center
-           rounded-full bg-merah-600 px-1.5 text-xs font-bold tabular-nums
+           rounded-full bg-tinta px-1.5 text-xs font-bold tabular-nums
            text-white;
   }
 
@@ -438,10 +535,10 @@
   }
   .tombol-info > span {
     @apply grid h-6 w-6 place-items-center rounded-full bg-white/90 text-xs
-           font-bold text-stone-700 shadow transition-colors;
+           font-bold text-[var(--color-teks)] shadow transition-colors;
   }
   .tombol-info:hover > span {
-    @apply bg-merah-50;
+    @apply bg-oranye-50;
   }
 
   /* --- Panel keranjang kasir --------------------------------------------- */
@@ -459,7 +556,7 @@
            pb-3 pt-3;
   }
   .kepala-panel {
-    @apply flex items-center justify-between gap-2 bg-merah-600 px-4 py-2.5
+    @apply flex items-center justify-between gap-2 bg-tinta px-4 py-2.5
            text-xs font-bold uppercase tracking-wider text-white;
   }
   /* Satu baris = satu (produk, batch) seperti baris di `POST /transactions`; nama dan batch satu baris penuh, jumlah/kendali/subtotal di baris kedua. */
@@ -472,8 +569,8 @@
   .tombol-bulat {
     @apply grid h-11 w-11 shrink-0 place-items-center rounded-full border
            border-[var(--color-garis)] bg-white text-lg leading-none
-           text-stone-700 transition-colors hover:border-merah-300
-           hover:bg-merah-50 disabled:cursor-not-allowed disabled:opacity-40;
+           text-[var(--color-teks)] transition-colors hover:border-oranye-300
+           hover:bg-oranye-50 disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   /* --- Pemilih batch di kasir ------------------------------------------- */
@@ -485,18 +582,17 @@
     color: inherit;
   }
   .panel-batch:modal {
-    @apply fixed m-auto w-[min(26rem,calc(100vw-2rem))] rounded-xl border
-           border-[var(--color-garis)] bg-[var(--color-permukaan)] p-4
-           text-[var(--color-teks)] shadow-lg;
+    @apply fixed m-auto w-[min(26rem,calc(100vw-2rem))] rounded-kartu border-0
+           bg-[var(--color-permukaan)] p-5 text-[var(--color-teks)] shadow-apung;
   }
   /* Dialog berisi form (mis. tambah pelanggan): tanpa JS dirender `open` sebagai kartu di alur halaman, `:modal` menjadikannya pop up lewat `showModal()`. */
   .dialog-borang {
-    @apply static mb-5 w-auto max-w-none rounded-xl border border-[var(--color-garis)]
-           bg-[var(--color-permukaan)] p-4 text-[var(--color-teks)];
+    @apply static mb-5 w-auto max-w-none rounded-kartu border-0
+           bg-[var(--color-permukaan)] p-5 text-[var(--color-teks)] shadow-kartu;
   }
   .dialog-borang:modal {
     @apply fixed m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))]
-           overflow-y-auto p-5 shadow-lg;
+           overflow-y-auto p-6 shadow-apung;
   }
   .panel-batch::backdrop,
   .panel-pelanggan::backdrop,
@@ -506,19 +602,19 @@
   /* Pop up pelanggan hanya ada dengan JS (tanpa JS `<select>` biasa yang dipakai); tinggi dibatasi agar daftar yang panjang menggulung di dalam, bukan halaman. */
   .panel-pelanggan:modal {
     @apply fixed m-auto flex h-[min(36rem,calc(100dvh-2rem))] w-[min(26rem,calc(100vw-2rem))]
-           flex-col gap-3 rounded-xl border border-[var(--color-garis)]
-           bg-[var(--color-permukaan)] p-4 text-[var(--color-teks)] shadow-lg;
+           flex-col gap-3 rounded-kartu border-0
+           bg-[var(--color-permukaan)] p-5 text-[var(--color-teks)] shadow-apung;
   }
   .kepala-huruf {
     @apply sticky top-0 bg-[var(--color-permukaan)] px-1 pb-1 pt-2 text-xs font-bold
-           text-merah-700;
+           text-oranye-700;
   }
   .opsi-pelanggan {
-    @apply flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left text-sm
-           hover:bg-merah-50 focus-visible:outline-2 focus-visible:outline-merah-600;
+    @apply flex w-full flex-col items-start rounded-ceruk px-2.5 py-2 text-left text-sm
+           hover:bg-[var(--color-ceruk)] focus-visible:outline-2 focus-visible:outline-oranye-700;
   }
   .opsi-pelanggan[aria-current='true'] {
-    @apply bg-merah-50 font-semibold text-merah-700;
+    @apply bg-oranye-50 font-semibold text-oranye-800;
   }
   /* Baris pil menggulung mendatar: scrollbar disembunyikan, diganti tepi memudar (skrip mengatur --pudar-kiri/--pudar-kanan); tanpa JS tepi kanan tetap memudar. */
   /* `relative` karena radio `sr-only` di dalamnya `absolute`; tanpa penjangkar ia lolos dari pemotongan dan melebarkan dokumen (798 px di layar 412 px) sehingga dialog tampil di tengah layout itu. */
@@ -560,9 +656,7 @@
   /* Sama menempelnya dengan `.bilah-aksi`, tapi berisi ringkasan keranjang yang terbaca sekilas dan diberi bayangan agar terpisah dari daftar produk di belakangnya. */
   .bilah-bawah {
     @apply sticky bottom-[var(--tinggi-tab-bawah)] z-10 -mx-4 -mb-4 mt-6 flex flex-wrap items-center
-           gap-3 border-t border-[var(--color-garis)]
-           bg-[var(--color-permukaan)] px-4 py-3
-           shadow-[0_-2px_8px_rgba(0,0,0,0.06)]
+           gap-3 rounded-t-3xl bg-[var(--color-permukaan)] px-4 py-3 shadow-apung
            md:-mx-6 md:-mb-6 md:px-6;
   }
 
@@ -570,8 +664,8 @@
 
   /* Angka yang diminta ke pembeli, sama besar dengan kembalian (beda warna saja) karena keduanya sama penting dan salah baca berarti uang hilang. */
   .kotak-total {
-    @apply flex items-baseline justify-between gap-4 rounded-xl border
-           border-[var(--color-garis)] bg-stone-50 px-4 py-3;
+    @apply flex items-baseline justify-between gap-4 rounded-ceruk
+           bg-[var(--color-ceruk)] px-4 py-3;
   }
   .kotak-total-angka {
     @apply text-2xl font-bold tabular-nums;
@@ -581,8 +675,8 @@
 
   /* Angka yang dibacakan ke pembeli, sebesar mungkin karena salah bacanya berarti uang hilang. */
   .kotak-kembalian {
-    @apply rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3
-           text-emerald-900;
+    @apply rounded-ceruk border border-green-200 bg-green-50 px-4 py-3
+           text-green-900;
   }
   .kotak-kembalian-angka {
     @apply text-2xl font-bold tabular-nums;
@@ -590,7 +684,7 @@
 
   /* Bentuk sama dengan `.kotak-kembalian` tapi merah bahaya; keduanya satu kotak karena menjawab satu pertanyaan, "uangnya cukup?". */
   .kotak-kurang {
-    @apply rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800;
+    @apply rounded-ceruk border border-red-200 bg-red-50 px-4 py-3 text-red-800;
   }
 
   /* --- Nota cetak (struk kertas) ---------------------------------------- */
@@ -635,27 +729,10 @@
   display: block;
 }
 
-/* Sidebar ciut menyisakan ikon; lebar diubah lewat variabel yang sama dengan margin konten, dan ditaruh di sini karena style Astro ter-scope per komponen sedangkan `:root` bukan milik komponen. */
-:root[data-sidebar='ciut'] {
-  --lebar-sidebar: 4.25rem;
-}
-:root[data-sidebar='ciut'] .teks-sidebar {
-  display: none;
-}
-:root[data-sidebar='ciut'] .nav-judul {
-  padding-top: 1rem;
-}
-
-/* Di bawah md sidebar jadi laci layar penuh, jadi lebar ciut yang tersimpan di localStorage dipaksa normal (tombol Ciutkan tersembunyi di layar kecil, keadaan itu tak bisa diubah). */
+/* Di bawah md menu atas diganti bilah tab bawah; tingginya jadi variabel agar bilah menempel lain naik sebesar itu. */
 @media (max-width: 47.9375rem) {
   :root {
     --tinggi-tab-bawah: calc(4.5rem + env(safe-area-inset-bottom));
-  }
-  :root[data-sidebar='ciut'] {
-    --lebar-sidebar: 15rem;
-  }
-  :root[data-sidebar='ciut'] .teks-sidebar {
-    display: revert;
   }
 }
 

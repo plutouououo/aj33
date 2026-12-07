@@ -86,7 +86,7 @@ const bawaan = ['periode', 'dari', 'sampai', 'kanal'].filter((k) => params.get(k
 ---
 
 <AppShell judul="Pelanggan · Segmen" user={user}>
-  <TabPelanggan kueri={kueriTab} />
+  <TabPelanggan slot="subnav" kueri={kueriTab} />
   <Galat pesan={galat} class="mb-4" />
 
   {

@@ -97,7 +97,7 @@ const sekarang = Date.now();
                 <td data-judul>
                   {/* Di ponsel `::after` tautan menutupi seluruh kartu sehingga kartu mana pun bisa disentuh untuk membuka tiket, tanpa JS. */}
                   <a
-                    class="font-medium text-merah-700 hover:underline max-md:after:absolute max-md:after:inset-0"
+                    class="font-medium text-oranye-700 hover:underline max-md:after:absolute max-md:after:inset-0"
                     href={`/tiket/${t.id}`}
                   >
                     {kodeTampil(t.pickup_code, t.order_ref)}
@@ -116,7 +116,7 @@ const sekarang = Date.now();
                       {telat && ' · lewat'}
                     </span>
                   ) : (
-                    <span class="text-stone-400">—</span>
+                    <span class="text-zinc-400">—</span>
                   )}
                 </td>
                 <td data-label="Status">

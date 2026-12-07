@@ -14,8 +14,8 @@ daripada tidak ada panduan.
 2. **Warna membawa arti, bukan hiasan.** Tiap warna punya satu tugas. Kalau
    sebuah warna dipakai untuk dua hal berbeda, keduanya berhenti terbaca.
 3. **HTML dulu, JavaScript kalau terpaksa.** Semua form bekerja dengan POST
-   biasa. JS hanya dipakai kalau tanpa itu fiturnya mustahil (mis. status
-   sidebar yang harus bertahan lintas halaman).
+   biasa. JS hanya dipakai kalau tanpa itu fiturnya mustahil (mis. paginasi
+   tanpa muat ulang, langganan notifikasi).
 
    **Satu pengecualian yang disetujui: halaman kasir.** Di sana JS dipakai
    untuk tap-to-add, tombol −/+, dan total yang berubah seketika — tanpa itu
@@ -31,35 +31,56 @@ daripada tidak ada panduan.
 
 ## Warna
 
-### Dua merah, jangan ditukar
+Arah visual mengikuti gambar referensi di Figma (file *punya putri*, node
+"Referensi"): latar abu, kartu putih bersudut besar tanpa garis, navigasi pil,
+angka besar tebal. Aksen hijau di referensi diganti oranye logo.
 
-| Peran | Token | Contoh nilai | Dipakai untuk |
+### Oranye merek, tinta struktur, merah bahaya — jangan ditukar
+
+| Peran | Token | Nilai | Dipakai untuk |
 | --- | --- | --- | --- |
-| **Merah merek** | `merah-50` … `merah-900` | `merah-600` `#b02a20` | Tombol aksi utama, navigasi aktif, kepala tabel, avatar |
+| **Oranye merek** | `oranye-50` … `oranye-950` | `oranye-500` `#f68927` (warna logo) | Latar tombol aksi utama, avatar, kartu produk terpilih, lencana *berjalan*, peta panas |
+| **Teks oranye** | `oranye-700` | `#aa4d09` | Tautan, angka/teks beraksen, garis fokus |
+| **Tinta** | `tinta`, `tinta-lembut` | `#18181b` | Menu dan tab aktif, kartu angka sorotan (`.kartu-sorot`), kepala panel kasir, lencana jumlah, seri utama grafik |
 | **Merah bahaya** | `red-*` bawaan Tailwind | `red-600` `#dc2626` | Galat, stok menipis, aksi merusak |
 
-Kalau keduanya memakai merah yang sama, tombol "Simpan" tidak bisa dibedakan
-dari peringatan — dan pengguna berhenti memperhatikan merah sama sekali.
-Merah merek sengaja dipilih gelap (bata tua) supaya teks putih di atasnya
-lolos WCAG AA, sekaligus jelas berbeda dari merah peringatan yang terang.
+**Teks putih tidak pernah di atas oranye 500/600** — kontrasnya cuma 2,46:1.
+Tombol oranye memakai teks tinta (7,19:1), teks oranye di atas putih atau abu
+memakai `oranye-700` (≥4,75:1). Palet oranye pernah ditinggalkan karena teks
+putihnya tak terbaca (lihat `status-proyek.md`); pasangan teks tinta ini
+jawabannya. Oranye juga tidak pernah dipakai untuk galat, supaya tombol
+"Simpan" tidak terbaca sebagai peringatan.
 
 ### Netral
 
 | Token | Nilai | Dipakai untuk |
 | --- | --- | --- |
-| `--color-dasar` | `#f7f7f8` | Latar aplikasi |
-| `--color-permukaan` | `#ffffff` | Kartu, sidebar, topbar |
-| `--color-garis` | `#e8e6e4` | Tepi kartu dan kolom isian |
-| `--color-garis-lembut` | `#f1efee` | Garis antarbaris tabel |
-| `--color-teks` | `#1c1917` | Teks utama |
-| `--color-teks-lembut` | `#78716c` | Keterangan, kolom sekunder |
-| `--color-teks-samar` | `#a8a29e` | Placeholder, judul grup menu |
+| `--color-dasar` | `#f4f4f5` | Latar aplikasi dan topbar |
+| `--color-permukaan` | `#ffffff` | Kartu, pil menu, dialog |
+| `--color-ceruk` | `#f4f4f5` | Sub-kartu di dalam kartu, kepala tabel, tombol ikon (hover `--color-ceruk-tekan` `#ececee`) |
+| `--color-garis` | `#e4e4e7` | Tepi kolom isian, garis cetak kartu |
+| `--color-garis-lembut` | `#efeff1` | Garis antarbaris tabel |
+| `--color-teks` | `#18181b` | Teks utama |
+| `--color-teks-lembut` | `#65656d` | Keterangan, kolom sekunder (5,26:1 di atas dasar) |
+| `--color-teks-samar` | `#65656d` | Placeholder, judul grup menu — sengaja sama dengan teks lembut demi kontras |
+
+### Bentuk
+
+| Token | Nilai | Dipakai untuk |
+| --- | --- | --- |
+| `rounded-kartu` | `1.5rem` | `.kartu`, `.kartu-rapat`, `.kartu-angka`, dialog |
+| `rounded-ceruk` | `1rem` | Sub-kartu, kolom isian, kartu produk kasir, pesan |
+| `rounded-full` | — | Tombol, pil, chip, lencana, tombol ikon |
+| `shadow-kartu` | `0 1px 2px` 4% | Kartu; tepinya terutama dari kontras putih di atas dasar abu, tanpa garis |
+| `shadow-apung` | `0 12px 32px -8px` 18% | Dialog, laci menu, bilah bawah yang mengambang |
+
+Kartu tidak bergaris di layar, tapi diberi `print:border` karena di kertas
+putih tepinya hilang.
 
 ### Ukuran
 
 | Token | Nilai | Dipakai untuk |
 | --- | --- | --- |
-| `--lebar-sidebar` | `15rem` (ciut `4.25rem`) | Lebar sidebar dan margin kolom isi |
 | `--tinggi-topbar` | `4.5rem` | Tinggi topbar yang menempel di atas (`z-[15]`, di bawah tirai/laci z-20/30). Tinggi tetap, bukan mengikuti isi, karena elemen sticky lain (`.bilah-tab`, pencarian dan panel kasir, `scroll-margin` anchor) bergeser sebesar ini agar tak tertutup |
 | `--tinggi-bilah-tab` | `3.25rem` | Tinggi `.bilah-tab` sekaligus `scroll-margin` tiap bagian — satu angka supaya lompatan `#anchor` tidak berhenti di balik bilahnya |
 | `--tinggi-tab-bawah` | `0` (ponsel `4.5rem` + safe area) | Tinggi bilah tab bawah ponsel. Bilah menempel di dasar (`.bilah-aksi`, `.bilah-bawah`, `.bilah-bayar`) memakai `bottom: var(--tinggi-tab-bawah)` dan `<main>` menambah padding bawah sebesar ini, supaya tak tertutup bilah tab |
@@ -70,18 +91,23 @@ perlu bayangan tebal.
 
 ### Kuning
 
-Hanya untuk status "menunggu tindakan orang". Luminansinya tinggi, jadi
-**selalu** berpasangan dengan teks gelap (`kuning-700` di atas `kuning-100`),
-tidak pernah teks putih.
+Hanya untuk status "menunggu tindakan orang". Sengaja kuning murni
+(`kuning-100` `#fef9c3`, teks `kuning-700` `#713f12`), bukan amber, supaya
+tidak tertukar dengan oranye merek. Tidak pernah teks putih.
 
 ## Tipografi
 
-Font sistem (`ui-sans-serif, system-ui, …`) — tidak ada webfont, supaya
-halaman tidak menunggu unduhan font di koneksi toko.
+**Plus Jakarta Sans** (variabel, lisensi OFL), di-host sendiri lewat paket
+`@fontsource-variable/plus-jakarta-sans` yang diimpor `theme.css`. Berkasnya
+ikut dibundel Vite ke `/_astro/` (sama asal, ikut cache service worker), tanpa
+permintaan ke Google Fonts. Hanya subset latin (~27KB) yang di-preload di
+`AppShell`; `font-display: swap` membuat teks tampil dengan font sistem
+selama font diunduh. Font ini punya fitur `tnum`, syarat `tabular-nums`.
+Struk (`.nota-cetak`) tetap `font-mono`.
 
 | Peran | Kelas |
 | --- | --- |
-| Judul halaman | `text-2xl font-bold tracking-tight` (dirender AppShell) |
+| Judul halaman | `text-2xl md:text-3xl font-semibold tracking-tight` (dirender AppShell) |
 | Judul kartu | `font-semibold` |
 | Teks isi | bawaan, `text-sm` di dalam tabel dan kartu |
 | Keterangan | `text-xs text-[var(--color-teks-lembut)]` |
@@ -93,61 +119,62 @@ digitnya sejajar dan selisih besaran terlihat dari panjangnya.
 ## Susunan halaman
 
 ```
-┌────────────┬──────────────────────────────────────────┐
-│  sidebar   │  topbar: judul halaman · identitas user  │
-│  (15rem)   ├──────────────────────────────────────────┤
-│            │                                          │
-│  merek     │  main (px-6 py-6)                        │
-│  BISNIS    │                                          │
-│  OPERASI…  │                                          │
-│            │                                          │
-│  Ciutkan   │                                          │
-└────────────┴──────────────────────────────────────────┘
+┌────┬─────────────────────────────────────────────────────────┐
+│logo│ (Ringkasan)(Penjualan)(Laba Rugi)(…)      (A Nama) Keluar│ topbar 4.5rem
+│ ◯  ├─────────────────────────────────────────────────────────┤
+│ ●  │  remah › roti                                           │
+│ ◯  │  Judul Halaman                             main px-6    │
+│ ◯  │  ┌──────────┐ ┌──────────┐ ┌──────────┐                 │
+│    │  │  kartu   │ │  kartu   │ │  kartu   │                 │
+│ ⚙  │                                                         │
+└────┴─────────────────────────────────────────────────────────┘
+ rel 5rem
 ```
 
-- **Judul halaman dirender `AppShell` lewat prop `judul`.** Halaman tidak
-  boleh menulis `<h1>` sendiri — kalau ada dua, pembaca layar mengumumkan
-  halaman punya dua judul.
-- **Menu dikelompokkan**: *Bisnis* untuk yang ditata sekali lalu jarang
-  disentuh, *Operasional* untuk yang dibuka tiap hari.
-  Pengaturan bukan grup sendiri: ikon geriginya ada di dasar sidebar di
-  samping identitas pengguna (di layar lebar identitas tidak diulang di topbar).
+- **Menu utama berupa rel ikon di kiri** (`--lebar-rel` 5rem, `.rel-tautan`),
+  seperti referensi: tombol bulat putih, yang aktif lingkaran tinta, grup
+  dipisah garis pendek. Namanya muncul sebagai tooltip (`.rel-label`) saat
+  hover atau fokus keyboard, dan tetap terbaca pembaca layar. Logo di puncak
+  rel, gerigi Pengaturan di dasarnya.
+- **Sub-menu halaman berupa pil di topbar** (Laporan, Pelanggan, Pengaturan):
+  komponen tabnya diberi `slot="subnav"`. AppShell merendernya di topbar mulai
+  `lg`, dan di atas judul halaman di bawah `lg` karena topbar terlalu sempit
+  untuk delapan pil; salinan yang tak tampil `display: none`.
+- **Judul halaman dirender `AppShell` lewat prop `judul`** di badan halaman
+  (bukan di topbar), didahului slot `remah`. Halaman tidak boleh menulis
+  `<h1>` sendiri — kalau ada dua, pembaca layar mengumumkan halaman punya dua
+  judul. Layar kerja yang tingginya dihitung pas layar (kasir) memakai prop
+  `judulTersembunyi`: judulnya tetap ada untuk pembaca layar.
+- Kanan topbar: avatar inisial (oranye, teks tinta) dengan nama di `xl`, dan
+  tombol Keluar.
 - **Jejak klik**: skrip AppShell mencatat klik `a`, `button`, `summary`,
   `label` ke tabel `jejak_ui` lewat `/jejak` (sendBeacon saat halaman
   ditinggalkan). Nama target diambil dari `data-jejak`, lalu `aria-label`,
   `title`, teks; areanya dari `data-jejak-area` terdekat.
 - **Menu disaring per peran**, sama persis dengan pembatasan di backend.
   Menu yang tampil tapi ditolak server adalah jebakan.
-- **Sidebar bisa diciutkan** jadi 4,25rem (ikon saja). Pilihannya disimpan di
-  `localStorage` karena tiap klik menu memuat halaman baru — tanpa disimpan,
-  tombolnya tidak ada gunanya.
 
 ### Di bawah `md` (768px)
 
-Sidebar berubah jadi **laci geser** yang menutupi isi, bukan kolom di
-sampingnya. Kolom isi memakai seluruh lebar layar, dan tombol hamburger muncul
-di topbar.
+Rel ikon disembunyikan; topbar hanya berisi logo dan tombol Keluar.
+Navigasinya pindah ke **bilah tab bawah** dan **laci menu** yang muncul dari
+bawah (berisi semua menu per grup, identitas pengguna, dan Pengaturan).
 
-Pemicunya **checkbox tersembunyi + `<label>`, bukan tombol ber-JavaScript.**
+Pemicu laci **checkbox tersembunyi + `<label>`, bukan tombol ber-JavaScript.**
 Kalau menu hanya bisa dibuka dengan JS, mematikan JS berarti tidak bisa
 berpindah halaman sama sekali — kegagalan yang jauh lebih parah daripada
 kehilangan animasi. Checkbox-nya `sr-only`, jadi tetap bisa dicapai Tab dan
-ditekan Spasi; tirai gelapnya `<label>` kedua yang menutup laci saat diklik.
-
-Tombol "Ciutkan" disembunyikan di sini: lacinya sudah selebar penuh, dan
-menciutkannya jadi rel ikon tidak menambah ruang. Lebar laci juga dipaksa
-kembali 15rem lewat media query, karena pilihan "ciut" yang tersimpan dari
-desktop akan ikut terbawa dan menghasilkan menu ikon tanpa teks.
+ditekan Spasi; tirai gelap dan tombol silang di laci adalah `<label>` yang
+menutupnya.
 
 Padding `<main>` turun jadi `px-4 py-4`. **Semua bilah menempel ikut berubah**
 — margin negatifnya harus cocok dengan padding itu, lihat bagian Bilah
 menempel.
 
 **Bilah tab bawah** (`.tab-bawah`) menempel di dasar layar dengan Dasbor,
-Kasir, Tiket, Produk (disaring per peran seperti sidebar) plus "Lainnya".
-"Lainnya" adalah `<label>` ke checkbox laci yang sama dengan hamburger, jadi
-tetap jalan tanpa JS. Z-index-nya `z-[15]` seperti topbar, di bawah tirai dan
-laci.
+Kasir, Tiket, Produk (disaring per peran) plus "Lainnya". Ikon tab aktif
+dibungkus pil tinta. "Lainnya" adalah `<label>` ke checkbox laci, jadi tetap
+jalan tanpa JS. Z-index-nya `z-[15]` seperti topbar, di bawah tirai dan laci.
 
 Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 `w-full`) supaya bisa ditekan tanpa membidik.
@@ -158,8 +185,10 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 
 | Kelas | Kapan |
 | --- | --- |
-| `.tombol-utama` | Aksi utama. **Satu saja per layar** — kalau ada dua, keduanya berhenti terbaca sebagai "yang ini dulu" |
+| `.tombol-utama` | Aksi utama: pil oranye, teks tinta. **Satu saja per layar** — kalau ada dua, keduanya berhenti terbaca sebagai "yang ini dulu" |
+| `.tombol-tinta` | Aksi sekunder yang tetap kuat, mis. "Perbarui keranjang": pil tinta, teks putih |
 | `.tombol-halus` | Aksi pendamping yang setara pentingnya, mis. "Import" di sebelah "Tambah" |
+| `.tombol-ikon` | Tombol bulat 44px tanpa teks (↗ di pojok kartu, gerigi di topbar). **Wajib `aria-label`** |
 | `.tombol-bahaya` | Aksi merusak yang tidak bisa dibatalkan |
 | `.aksi-baris` | Aksi di dalam baris tabel. Kecil dan kalem supaya tidak bersaing dengan isi barisnya |
 
@@ -169,6 +198,26 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 | --- | --- |
 | `.kartu` | Wadah umum, sudah berisi padding |
 | `.kartu-rapat` | Wadah untuk isi yang mengatur paddingnya sendiri: tabel, daftar berpembatas |
+| `.kartu-angka` + `.kartu-sorot` | Kartu satu angka; `.kartu-sorot` menjadikannya tinta berteks putih untuk satu angka terpenting per layar (mis. omzet) |
+| `.ikon-kartu` | Lingkaran ikon di label kartu angka |
+| `.daftar-ceruk` / `.baris-ceruk` | Daftar ringkas di dalam kartu: tiap baris sub-kartu abu, bukan tabel bergaris |
+| `.kolom-pil` | Tambahan untuk `.kolom` di bilah saringan (tanggal, periode) agar berbentuk chip |
+| `.arsir` | Arsir diagonal untuk data belum lengkap di grafik (mis. periode berjalan) |
+| `.lencana-menu` | Jumlah peringatan di pojok lonceng notifikasi owner; datanya `GET /reports/peringatan` yang dibaca `AppShell` tiap render (gagal = tanpa angka) |
+
+### Grafik
+
+- **`components/GrafikArea.astro`** — grafik area halus (omzet tinta, laba
+  kotor oranye-600) seperti referensi. `d3-shape`/`d3-scale` hanya menghitung
+  path SVG di server, jadi grafik tampil tanpa JS; titik, garis bantu, dan
+  tooltip hitam muncul lewat CSS `:hover`, dan tiap titik membawa teks
+  `sr-only`. Prop `berjalan` mengarsir ruas terakhir dan membuat garisnya
+  putus-putus untuk butir yang belum selesai (`butirBerjalan` di
+  `lib/laporan.ts`), supaya hari ini tidak terbaca sebagai penurunan. Dipakai
+  di Dasbor (30 hari, dari `trend` di `/dashboard`) dan Laporan Ringkasan.
+- **`components/BatangMini.astro`** — batang mini tujuh hari di kartu angka;
+  hari ini disorot (tinta, atau oranye di atas `.kartu-sorot` dengan prop
+  `gelap`), hari lain samar.
 
 ### Kolom isian
 
@@ -191,9 +240,9 @@ satu layar penuh.
 ### Remah roti
 
 `.remah` untuk halaman dalam yang punya induk jelas, mis. `Produk › Tambah
-Produk Baru`. Topbar hanya memuat judul halaman itu sendiri, jadi jalan
-kembalinya harus ditulis di badan halaman. Ruas terakhir ditandai
-`aria-current="page"`, pemisahnya `›` dengan `aria-hidden`.
+Produk Baru`. Beri `slot="remah"` pada `<nav class="remah">` (anak langsung
+`AppShell`) supaya tampil di atas judul halaman, seperti referensi. Ruas
+terakhir ditandai `aria-current="page"`, pemisahnya `›` dengan `aria-hidden`.
 
 ### Bilah tab bagian
 
@@ -297,9 +346,9 @@ halaman yang sama), bukan seketika.
 
 ### Tabel
 
-Bungkus `.kartu-rapat`, tabelnya `.tabel`. Kepala tabel memakai merah merek
-pekat dengan teks putih: kontras tinggi itulah yang memisahkan judul kolom
-dari ratusan baris di bawahnya, tanpa perlu garis tebal.
+Bungkus `.kartu-rapat`, tabelnya `.tabel`. Kepala tabel berlatar ceruk abu
+dengan huruf kapital kecil `teks-lembut`: cukup memisahkan judul kolom tanpa
+memakai warna merek, yang disisakan untuk aksi.
 
 **Tabel jadi kartu di ponsel.** Tambahkan `.tabel-kartu` pada `.tabel` dan beri
 tiap `<td>` `data-label="Nama kolom"`; di bawah `md` kepala tabel disembunyikan
@@ -314,7 +363,7 @@ padat tanpa `.kartu-angka-bantu` (kecuali yang berisi tautan).
 **Saringan jadi tombol di ponsel.** Bungkus bilah saringan dengan checkbox
 `peer sr-only` + `<label>` bergaya `.tombol-halus` (hanya `md:hidden`); form
 saringannya `hidden peer-checked:grid md:grid`. Tanpa JS, sama dengan laci
-sidebar. Semua tab `/laporan` memakai satu komponen untuk ini,
+menu ponsel. Semua tab `/laporan` memakai satu komponen untuk ini,
 `components/SaringanPeriode.astro`: di layar lebar isiannya satu baris (kolom
 tumbuh sama rata, baru membungkus bila layar terlalu sempit), `metodeJenis`
 menambah metode bayar dan jenis pembeli, slot `aksi` untuk tombol di samping
@@ -328,13 +377,15 @@ status → aksi**. Kolom angka pakai `.sel-angka`.
 | Kelas | Arti | Contoh |
 | --- | --- | --- |
 | `.lencana-perlu-tindakan` | Kuning — menunggu tindakan orang | tiket *Belum diambil* |
-| `.lencana-berjalan` | Merah merek — sedang dikerjakan | tiket *Sedang dikemas* |
+| `.lencana-berjalan` | Oranye — sedang dikerjakan | tiket *Sedang dikemas* |
 | `.lencana-selesai` | Hijau — selesai | produk *Aktif*, tiket *Diserahkan* |
 | `.lencana-gagal` | Merah bahaya — gagal | pembayaran ditolak |
 | `.lencana-nonaktif` | Abu — dimatikan, bukan status kerja | produk *Nonaktif* |
 
 `.lencana-nonaktif` sengaja abu, bukan warna apa pun: "nonaktif" adalah
-keadaan yang disengaja, bukan peringatan.
+keadaan yang disengaja, bukan peringatan. Semua lencana status diberi titik
+warna di depan teksnya (`::before`), jadi tiga warna hangat (kuning, oranye,
+merah) tetap terbedakan bersama teksnya.
 
 ### Pesan
 
@@ -428,10 +479,10 @@ ulang di frontend.
 (bulan kohort × bulan ke-k) dibuat dengan HTML/CSS yang dihitung saat render,
 tanpa pustaka grafik. Aturannya:
 
-- **Lima tingkat warna** dari skala `merah-*` (merek): `bg-merah-50`, `100`,
+- **Lima tingkat warna** dari skala `oranye-*` (merek): `bg-oranye-50`, `100`,
   `300`, `500`, `700` menurut porsi terhadap nilai maksimum (≤20%, ≤40%, ≤60%,
-  ≤80%, sisanya). Teks putih mulai tingkat 500, gelap di bawahnya (kontras).
-  Merah bahaya `red-*` tidak dipakai.
+  ≤80%, sisanya). Teks tinta sampai tingkat 500, **teks putih hanya di 700**
+  (putih di atas 500 cuma 2,46:1). Merah bahaya `red-*` tidak dipakai.
 - **Setiap sel memuat angkanya sebagai teks** (jumlah transaksi atau persen
   retensi), bukan hanya warna. Peta waktu menambah `title` dan `sr-only`
   ("Sab 09.00: 12 transaksi"), satu kalimat ringkasan ("Paling ramai: ..."),
@@ -472,8 +523,8 @@ Yang tidak boleh dilewat:
 - Menu aktif ditandai `aria-current="page"`, bukan hanya warna.
 - Status tidak pernah disampaikan lewat warna saja — lencana selalu berisi
   teks statusnya.
-- Kontras: merah merek `600`/`800` dengan teks putih, kuning dengan teks
-  gelap. Jangan membalik pasangan ini.
+- Kontras: oranye `500` dengan teks tinta, teks oranye memakai `700`, tinta
+  dengan teks putih, kuning dengan teks gelap. Jangan membalik pasangan ini.
 
 ## Menambah komponen baru
 

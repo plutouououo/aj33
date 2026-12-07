@@ -24,7 +24,7 @@ const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
   <label
     for="buka-saringan"
     class:list={[
-      'tombol-halus cursor-pointer gap-2 md:hidden peer-checked:border-merah-600 peer-checked:bg-merah-50 peer-checked:text-merah-700 peer-focus-visible:ring-2 peer-focus-visible:ring-merah-600',
+      'tombol-halus cursor-pointer gap-2 md:hidden peer-checked:border-oranye-600 peer-checked:bg-oranye-50 peer-checked:text-oranye-700 peer-focus-visible:ring-2 peer-focus-visible:ring-oranye-700',
       !adaAksiPonsel && 'col-span-2',
     ]}
   >
@@ -33,7 +33,7 @@ const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
       <path d="M3 5h18M6 12h12M10 19h4" />
     </svg>
     Filter
-    {jumlahAktif > 0 && <span class="lencana bg-merah-600 text-white">{jumlahAktif}</span>}
+    {jumlahAktif > 0 && <span class="lencana bg-tinta text-white">{jumlahAktif}</span>}
   </label>
   <slot name="aksi-ponsel" />
 
@@ -45,7 +45,7 @@ const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
   >
     <div>
       <label class="label" for="periode">Periode</label>
-      <select class="kolom" id="periode" name="periode">
+      <select class="kolom kolom-pil" id="periode" name="periode">
         {PERIODE.map((p) => (
           <option value={p.nilai} selected={saringan.periode === p.nilai}>
             {p.label}
@@ -59,12 +59,12 @@ const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
 
     <div>
       <label class="label" for="dari">Dari Tanggal</label>
-      <input class="kolom" type="date" id="dari" name="dari" value={saringan.dari} max={saringan.sampai || undefined} />
+      <input class="kolom kolom-pil" type="date" id="dari" name="dari" value={saringan.dari} max={saringan.sampai || undefined} />
     </div>
 
     <div>
       <label class="label" for="sampai">Sampai Tanggal</label>
-      <input class="kolom" type="date" id="sampai" name="sampai" value={saringan.sampai} min={saringan.dari || undefined} />
+      <input class="kolom kolom-pil" type="date" id="sampai" name="sampai" value={saringan.sampai} min={saringan.dari || undefined} />
     </div>
 
     {
@@ -72,7 +72,7 @@ const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
         <>
           <div>
             <label class="label" for="metode">Metode Bayar</label>
-            <select class="kolom" id="metode" name="metode">
+            <select class="kolom kolom-pil" id="metode" name="metode">
               <option value="" selected={!saringan.metode}>Semua Metode</option>
               {METODE.map((m) => (
                 <option value={m.nilai} selected={saringan.metode === m.nilai}>
@@ -84,7 +84,7 @@ const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
 
           <div>
             <label class="label" for="jenis">Jenis Pembeli</label>
-            <select class="kolom" id="jenis" name="jenis">
+            <select class="kolom kolom-pil" id="jenis" name="jenis">
               <option value="" selected={!saringan.jenis}>Semua Jenis</option>
               {JENIS.map((j) => (
                 <option value={j.nilai} selected={saringan.jenis === j.nilai}>

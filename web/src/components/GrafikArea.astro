@@ -1,0 +1,164 @@
+---
+/** Grafik area halus dirender di server (d3 hanya menghitung path SVG), jadi tetap tampil tanpa JavaScript; titik, garis bantu, dan tooltip muncul lewat CSS `:hover`. */
+import { area, curveMonotoneX, line } from 'd3-shape';
+import { scaleLinear } from 'd3-scale';
+
+interface Seri {
+  nama: string;
+  nilai: number[];
+  warna: 'tinta' | 'oranye';
+}
+
+interface Props {
+  /** Label sumbu X pendek per titik; dijarangkan otomatis. */
+  label: string[];
+  /** Isi tooltip dan teks pembaca layar per titik. */
+  keterangan: string[];
+  seri: Seri[];
+  /** Titik terakhir belum lengkap (hari/bulan berjalan): diarsir dan garisnya putus-putus. */
+  berjalan?: boolean;
+  /** Kelas tinggi area plot. */
+  tinggi?: string;
+  ringkasan: string;
+}
+
+const { label, keterangan, seri, berjalan = false, tinggi = 'h-56', ringkasan } = Astro.props;
+
+const W = 1000;
+const H = 300;
+const n = label.length;
+const WARNA = { tinta: 'var(--color-tinta)', oranye: 'var(--color-oranye-600)' } as const;
+const uid = `ga${Math.random().toString(36).slice(2, 8)}`;
+
+const semua = seri.flatMap((s) => s.nilai);
+const y = scaleLinear()
+  .domain([Math.min(0, ...semua), Math.max(1, ...semua)])
+  .range([H, 0])
+  .nice(4);
+const x = scaleLinear().domain([0, Math.max(1, n - 1)]).range(n > 1 ? [0, W] : [W / 2, W / 2]);
+const dasar = y(Math.max(0, y.domain()[0]));
+
+const pathArea = area<number>()
+  .x((_, i) => x(i))
+  .y0(dasar)
+  .y1((d) => y(d))
+  .curve(curveMonotoneX);
+const pathGaris = line<number>()
+  .x((_, i) => x(i))
+  .y((d) => y(d))
+  .curve(curveMonotoneX);
+
+// Batas arsir: dari titik kedua terakhir sampai ujung, yaitu ruas yang masih bisa berubah.
+const batasBerjalan = berjalan && n > 1 ? x(n - 2) : W;
+const persenX = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+const persenY = (v: number) => (y(v) / H) * 100;
+
+const ringkasSumbu = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
+const sumbuY = y.ticks(4);
+
+// Label X dijarangkan supaya tak bertumpuk: paling banyak sekitar delapan (separuhnya di ponsel), titik terakhir selalu diberi label.
+const langkah = Math.max(1, Math.ceil(n / 8));
+const tampilLabel = (i: number) => i % langkah === 0 && (n - 1 - i >= langkah / 2 || i === n - 1);
+const lebarKolom = n > 1 ? 100 / (n - 1) : 100;
+---
+
+<figure class="m-0">
+  <figcaption class="sr-only">{ringkasan}</figcaption>
+  <div class="flex gap-3">
+    <div class:list={['relative w-12 shrink-0 text-[0.6875rem] tabular-nums text-[var(--color-teks-lembut)]', tinggi]} aria-hidden="true">
+      {sumbuY.map((t) => (
+        <span class="absolute right-0 -translate-y-1/2" style={`top:${persenY(t)}%`}>{ringkasSumbu.format(t)}</span>
+      ))}
+    </div>
+
+    <div class:list={['relative min-w-0 flex-1', tinggi]}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" class="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+        <defs>
+          {seri.map((s, k) => (
+            <linearGradient id={`${uid}-g${k}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" style={`stop-color:${WARNA[s.warna]};stop-opacity:${s.warna === 'tinta' ? 0.18 : 0.22}`} />
+              <stop offset="100%" style={`stop-color:${WARNA[s.warna]};stop-opacity:0`} />
+            </linearGradient>
+          ))}
+          <clipPath id={`${uid}-lengkap`}><rect x="-10" y="-10" width={batasBerjalan + 10} height={H + 20} /></clipPath>
+          <clipPath id={`${uid}-berjalan`}><rect x={batasBerjalan} y="-10" width={W - batasBerjalan + 10} height={H + 20} /></clipPath>
+        </defs>
+
+        {sumbuY.map((t) => (
+          <line x1="0" x2={W} y1={y(t)} y2={y(t)} stroke="var(--color-garis)" stroke-dasharray="4 6" vector-effect="non-scaling-stroke" />
+        ))}
+
+        {seri.map((s, k) => (
+          <>
+            <path d={pathArea(s.nilai) ?? ''} fill={`url(#${uid}-g${k})`} />
+            <path d={pathGaris(s.nilai) ?? ''} fill="none" stroke={WARNA[s.warna]} stroke-width="2.25" stroke-linejoin="round" vector-effect="non-scaling-stroke" clip-path={`url(#${uid}-lengkap)`} />
+            {berjalan && (
+              <path d={pathGaris(s.nilai) ?? ''} fill="none" stroke={WARNA[s.warna]} stroke-width="2.25" stroke-dasharray="5 5" vector-effect="non-scaling-stroke" clip-path={`url(#${uid}-berjalan)`} />
+            )}
+          </>
+        ))}
+      </svg>
+
+      {berjalan && n > 1 && (
+        <div class="arsir pointer-events-none absolute inset-y-0 right-0 rounded-ceruk opacity-40" style={`left:${persenX(n - 2)}%`} aria-hidden="true" />
+      )}
+
+      <ul class="absolute inset-0 m-0 list-none p-0">
+        {label.map((_, i) => {
+          const kiri = Math.max(0, persenX(i) - lebarKolom / 2);
+          const lebar = Math.min(100, persenX(i) + lebarKolom / 2) - kiri;
+          const arahTooltip = persenX(i) < 25 ? 'left-0' : persenX(i) > 75 ? 'right-0' : 'left-1/2 -translate-x-1/2';
+          return (
+            <li class="group absolute inset-y-0" style={`left:${kiri}%;width:${lebar}%`}>
+              <span class="sr-only">{keterangan[i]}</span>
+              <span class="absolute inset-y-0 w-px bg-[var(--color-garis)] opacity-0 group-hover:opacity-100" style={`left:${((persenX(i) - kiri) / lebar) * 100}%`} aria-hidden="true" />
+              {seri.map((s) => (
+                <span
+                  class="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white opacity-0 shadow group-hover:opacity-100"
+                  style={`left:${((persenX(i) - kiri) / lebar) * 100}%;top:${persenY(s.nilai[i] ?? 0)}%;background:${WARNA[s.warna]}`}
+                  aria-hidden="true"
+                />
+              ))}
+              <span
+                class:list={['pointer-events-none absolute -top-2 z-10 -translate-y-full w-max max-w-40 sm:max-w-none rounded-xl bg-tinta px-3 py-2 text-xs text-white opacity-0 shadow-apung transition-opacity group-hover:opacity-100', arahTooltip]}
+                aria-hidden="true"
+              >
+                {keterangan[i]}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </div>
+
+  <div class="relative ml-[3.75rem] mt-2 h-4 text-[0.6875rem] text-[var(--color-teks-lembut)]" aria-hidden="true">
+    {label.map((l, i) =>
+      tampilLabel(i) ? (
+        <span
+          class:list={[
+            'absolute whitespace-nowrap',
+            i === 0 ? '' : i === n - 1 ? '-translate-x-full' : '-translate-x-1/2',
+            (i / langkah) % 2 === 1 && i !== n - 1 && 'max-sm:hidden',
+          ]}
+          style={`left:${persenX(i)}%`}
+        >
+          {l}
+        </span>
+      ) : null,
+    )}
+  </div>
+
+  <figcaption class="mt-4 flex flex-wrap gap-4 text-xs text-[var(--color-teks-lembut)]" aria-hidden="true">
+    {seri.map((s) => (
+      <span class="flex items-center gap-1.5">
+        <span class="inline-block h-0.5 w-4 rounded-full" style={`background:${WARNA[s.warna]}`} />{s.nama}
+      </span>
+    ))}
+    {berjalan && (
+      <span class="flex items-center gap-1.5">
+        <span class="arsir inline-block h-3 w-4 rounded-sm" />Belum lengkap
+      </span>
+    )}
+  </figcaption>
+</figure>

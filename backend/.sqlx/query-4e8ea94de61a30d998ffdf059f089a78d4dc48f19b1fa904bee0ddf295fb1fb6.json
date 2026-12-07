@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH induk AS (\n            SELECT bool_or(u.stock_qty > 0 AND u.stock_qty <= u.low_stock_threshold) AS menipis,\n                   bool_and(u.stock_qty <= 0) AS habis\n            FROM products p\n            JOIN products u ON u.is_active\n             AND (u.parent_id = p.id\n                  OR (u.id = p.id AND NOT EXISTS (SELECT 1 FROM products v WHERE v.parent_id = p.id)))\n            WHERE p.is_active AND p.parent_id IS NULL\n            GROUP BY p.id\n        )\n        SELECT count(*) FILTER (WHERE menipis) AS \"low_stock_count!\",\n               count(*) FILTER (WHERE habis) AS \"out_of_stock_count!\"\n        FROM induk\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "low_stock_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "out_of_stock_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "4e8ea94de61a30d998ffdf059f089a78d4dc48f19b1fa904bee0ddf295fb1fb6"
+}

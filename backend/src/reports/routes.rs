@@ -20,6 +20,7 @@ use uuid::Uuid;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/dashboard", get(dashboard))
+        .route("/reports/peringatan", get(peringatan))
         .route("/reports/sales", get(sales_report))
         .route("/reports/sales/{id}", get(sales_transaction_detail))
         .route("/reports/sales-list", get(sales_list))
@@ -33,6 +34,9 @@ pub fn router() -> Router<AppState> {
 
 /// Banyaknya baris pada daftar pendek di dasbor.
 const DASBOR_DAFTAR: i64 = 5;
+
+/// Panjang deret omzet harian di dasbor (grafik area; tujuh hari terakhirnya jadi batang mini di kartu omzet).
+const DASBOR_HARI_TREN: i64 = 30;
 /// Produk terlaris per halaman bila tak diminta lain.
 const TERLARIS_BAKU: i64 = 5;
 const TERLARIS_MAKS: i64 = 100;
@@ -193,6 +197,8 @@ struct Dashboard {
     stock_value: StockValue,
     recent_sales: Vec<SaleRow>,
     low_stock_products: Vec<LowStockProduct>,
+    /// Omzet dan order per hari, `DASBOR_HARI_TREN` hari sampai hari ini (hari ini belum lengkap).
+    trend: Tren,
 }
 
 async fn dashboard(State(state): State<AppState>, user: CurrentUser) -> AppResult<Json<Dashboard>> {
@@ -222,6 +228,16 @@ async fn dashboard(State(state): State<AppState>, user: CurrentUser) -> AppResul
         repo::recent_sales(&state.pool, &SalesFilter::default(), None, DASBOR_DAFTAR, 0).await?;
     let low_stock_products = repo::low_stock(&state.pool, DASBOR_DAFTAR).await?;
 
+    let hari = hari_ini();
+    let rentang_tren = SalesFilter {
+        rentang: Rentang::Tanggal {
+            dari: Some(hari - chrono::Duration::days(DASBOR_HARI_TREN - 1)),
+            sampai: Some(hari),
+        },
+        ..SalesFilter::default()
+    };
+    let trend = repo::tren(&state.pool, &rentang_tren).await?;
+
     Ok(Json(Dashboard {
         today_revenue: omzet.today_revenue,
         month_revenue: omzet.month_revenue,
@@ -234,6 +250,33 @@ async fn dashboard(State(state): State<AppState>, user: CurrentUser) -> AppResul
         stock_value: repo::stock_value(&state.pool).await?,
         recent_sales,
         low_stock_products,
+        trend,
+    }))
+}
+
+// --- Peringatan kondisi toko ---
+
+/// Isi lonceng notifikasi: keadaan data sekarang yang perlu dibereskan owner, bukan angka periode, jadi tanpa saringan.
+#[derive(Debug, Serialize)]
+struct Peringatan {
+    low_stock_count: i64,
+    out_of_stock_count: i64,
+    packs_without_size: i64,
+    batches_without_cost: i64,
+}
+
+async fn peringatan(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> AppResult<Json<Peringatan>> {
+    user.require(&[Role::Owner])?;
+    let restock = repo::restock(&state.pool).await?;
+    let stok = repo::stock_value(&state.pool).await?;
+    Ok(Json(Peringatan {
+        low_stock_count: restock.low_stock_count,
+        out_of_stock_count: restock.out_of_stock_count,
+        packs_without_size: stok.packs_without_size,
+        batches_without_cost: stok.batches_without_cost,
     }))
 }
 

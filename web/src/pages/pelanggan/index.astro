@@ -119,7 +119,7 @@ const ASAL: Record<string, string> = {
 ---
 
 <AppShell judul="Pelanggan · Daftar" user={user}>
-  <TabPelanggan kueri={kueriTabPelanggan(bacaSaringan(Astro.url), bacaKanal(Astro.url))} />
+  <TabPelanggan slot="subnav" kueri={kueriTabPelanggan(bacaSaringan(Astro.url), bacaKanal(Astro.url))} />
   <Galat pesan={galat} class="mb-4" />
   {sukses && <p class="sukses mb-4">{sukses}</p>}
 
@@ -264,7 +264,8 @@ const ASAL: Record<string, string> = {
           daftar.data.map((c) => (
             <tr>
               <td data-judul>
-                <a class="font-medium hover:underline" href={`/pelanggan/${c.id}`}>
+                {/* Blok terpotong, bukan inline-flex `-my-3` bawaan sel, karena nama panjang yang terlipat menimpa nomor telepon di bawahnya. */}
+                <a class="my-0! block! min-h-0! py-1 font-medium hover:underline md:truncate" href={`/pelanggan/${c.id}`} title={c.name ?? undefined}>
                   {c.name ?? 'Tanpa nama'}
                 </a>
                 <span class="block whitespace-nowrap text-xs font-normal text-[var(--color-teks-lembut)]">{c.phone ?? '—'}</span>

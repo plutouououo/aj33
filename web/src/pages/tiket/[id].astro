@@ -99,7 +99,7 @@ const teksWa = lapor
 
 <AppShell judul={kode ?? 'Tugas Packing'} user={user}>
   <a
-    class="-my-2 inline-flex min-h-11 items-center text-sm text-stone-500 underline-offset-2 hover:text-merah-700 hover:underline"
+    class="-my-2 inline-flex min-h-11 items-center text-sm text-[var(--color-teks-lembut)] underline-offset-2 hover:text-oranye-700 hover:underline"
     href="/tiket"
   >
     ← Antrean tugas packing
@@ -109,7 +109,7 @@ const teksWa = lapor
 
   {
     tiket === null ? (
-      <p class="mt-4 text-stone-500">Tugas packing tidak ditemukan.</p>
+      <p class="mt-4 text-[var(--color-teks-lembut)]">Tugas packing tidak ditemukan.</p>
     ) : (
       <>
         <div class="mb-6 mt-4 flex flex-wrap items-start justify-between gap-4">
@@ -125,7 +125,7 @@ const teksWa = lapor
         </div>
 
         {tiket.notes && (
-          <p class="kartu mb-6 border-kuning-200 bg-kuning-50 text-sm text-stone-800">
+          <p class="kartu mb-6 border-kuning-200 bg-kuning-50 text-sm text-[var(--color-teks)]">
             <span class="font-semibold">Catatan: </span>
             {tiket.notes}
           </p>
@@ -135,7 +135,7 @@ const teksWa = lapor
           <div class="kartu">
             <div class="mb-4 flex items-baseline justify-between gap-4">
               <h2 class="font-semibold">Barang</h2>
-              <span class="text-sm tabular-nums text-stone-500">
+              <span class="text-sm tabular-nums text-[var(--color-teks-lembut)]">
                 {dikemas}/{tiket.items.length} disiapkan
               </span>
             </div>
@@ -164,8 +164,8 @@ const teksWa = lapor
                           class:list={[
                             'grid h-6 w-6 place-items-center rounded-md border-2 text-xs font-bold',
                             it.is_packed
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
-                              : 'border-stone-400 bg-white text-transparent',
+                              ? 'border-green-700 bg-green-700 text-white'
+                              : 'border-zinc-400 bg-white text-transparent',
                           ]}
                           aria-hidden="true"
                         >
@@ -178,8 +178,8 @@ const teksWa = lapor
                       class:list={[
                         'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold',
                         it.is_packed
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-stone-100 text-stone-400',
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-[var(--color-ceruk)] text-zinc-400',
                       ]}
                       aria-hidden="true"
                     >
@@ -191,17 +191,17 @@ const teksWa = lapor
                     <p
                       class:list={[
                         'text-sm font-medium',
-                        it.is_packed && 'text-stone-500 line-through',
+                        it.is_packed && 'text-[var(--color-teks-lembut)] line-through',
                       ]}
                     >
                       {it.product_name_snapshot}
                     </p>
-                    <p class="text-xs text-stone-500">
+                    <p class="text-xs text-[var(--color-teks-lembut)]">
                       Ambil {it.qty}
                       {batchTeks(it) && <span class="ml-1.5">· batch {batchTeks(it)}</span>}
                       {/* Lokasi ditebalkan karena itu yang dicari pengepak lebih dulu, dan daftar urut per rak sehingga dibaca atas-bawah menyusuri gudang sekali jalan. */}
                       {it.storage_location ? (
-                        <span class="ml-1.5 font-semibold text-merah-700">
+                        <span class="ml-1.5 font-semibold text-oranye-700">
                           · {it.storage_location}
                         </span>
                       ) : (
@@ -217,15 +217,15 @@ const teksWa = lapor
           <div class="kartu h-fit lg:sticky lg:top-6">
             <h2 class="mb-4 font-semibold">Pengerjaan</h2>
 
-            <p class="mb-5 text-sm text-stone-600">
+            <p class="mb-5 text-sm text-[var(--color-teks-lembut)]">
               {tiket.assigned_to_name ? (
                 <>
                   Dipegang{' '}
-                  <span class="font-medium text-stone-900">
+                  <span class="font-medium text-[var(--color-teks)]">
                     {pemegang ? 'kamu' : tiket.assigned_to_name}
                   </span>
                   {tiket.assigned_at && (
-                    <span class="block text-xs text-stone-500">
+                    <span class="block text-xs text-[var(--color-teks-lembut)]">
                       sejak {waktu(tiket.assigned_at)}
                     </span>
                   )}
@@ -259,7 +259,7 @@ const teksWa = lapor
 
             {lapor && (
               <div class="mb-4 flex flex-col gap-2" data-bagikan-wa>
-                <p class="text-sm text-stone-600">
+                <p class="text-sm text-[var(--color-teks-lembut)]">
                   Kirim foto barang ke WhatsApp owner, lalu tunggu owner menyelesaikan tugas ini setelah ACC.
                 </p>
                 <label class="tombol-halus w-full cursor-pointer text-center" data-foto-label hidden>
@@ -280,14 +280,14 @@ const teksWa = lapor
             )}
 
             {owner && !pemegang && tiket.status === 'packed' && (
-              <p class="mb-4 text-sm text-stone-600">
+              <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
                 Tunggu foto barang dari {tiket.assigned_to_name ?? 'pengepak'} di WhatsApp, lalu
                 selesaikan setelah ACC.
               </p>
             )}
 
             {!owner && pemegang && tiket.status === 'packing' && (
-              <p class="mb-4 text-sm text-stone-600">
+              <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
                 Centang tiap barang yang sudah disiapkan.
               </p>
             )}
@@ -308,21 +308,21 @@ const teksWa = lapor
                 <button class="tombol-bahaya w-full" type="submit">
                   Batalkan tugas
                 </button>
-                <p class="mt-2 text-xs text-stone-500">
+                <p class="mt-2 text-xs text-[var(--color-teks-lembut)]">
                   Pesanan kembali ke Pesanan Masuk. Stok tidak berubah.
                 </p>
               </form>
             )}
 
             {tiket.status === 'handed_over' && (
-              <p class="text-sm text-emerald-800">
+              <p class="text-sm text-green-800">
                 Selesai{tiket.completed_at && ` pada ${waktu(tiket.completed_at)}`}. Penjualan sudah
                 tercatat dan stok sudah dikurangi.
               </p>
             )}
 
             {!owner && !pemegang && tiket.status !== 'handed_over' && (
-              <p class="text-sm text-stone-500">
+              <p class="text-sm text-[var(--color-teks-lembut)]">
                 {tiket.assigned_to_user_id
                   ? 'Tugas ini dikerjakan orang lain.'
                   : 'Tugas ini belum ditugaskan. Tunggu owner menugaskannya.'}

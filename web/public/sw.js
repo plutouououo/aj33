@@ -1,9 +1,9 @@
 /* Service worker sempit: aplikasi bisa dipasang, aset statis dari cache, halaman offline; halaman TIDAK di-cache (stok berubah, salinan lama bisa membuat kasir menjual barang habis). */
 
-const VERSI = 'aj33-v2';
+const VERSI = 'aj33-v3';
 const HALAMAN_OFFLINE = '/offline';
 
-const ASET_AWAL = [HALAMAN_OFFLINE, '/manifest.webmanifest', '/ikon.svg'];
+const ASET_AWAL = [HALAMAN_OFFLINE, '/manifest.webmanifest', '/merek/logo.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -75,7 +75,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(isi.title, {
       body: isi.body,
       icon: '/ikon-192.png',
-      badge: '/ikon-192.png',
+      badge: '/ikon-lencana-96.png',
       data: { url: isi.url },
       tag: 'tiket-baru',
       renotify: true,

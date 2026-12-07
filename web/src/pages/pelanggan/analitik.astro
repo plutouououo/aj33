@@ -70,12 +70,12 @@ const IKON = {
 ---
 
 <AppShell judul="Pelanggan · Analitik" user={user}>
-  <TabPelanggan kueri={kueriTab} />
+  <TabPelanggan slot="subnav" kueri={kueriTab} />
 
   <SaringanPeriode saringan={saringan} aktifTambahan={kanal ? 1 : 0}>
     <div>
       <label class="label" for="kanal">Kanal</label>
-      <select class="kolom" id="kanal" name="kanal">
+      <select class="kolom kolom-pil" id="kanal" name="kanal">
         <option value="" selected={!kanal}>Semua Kanal</option>
         {KANAL_PELANGGAN.map((k) => (
           <option value={k.nilai} selected={kanal === k.nilai}>{k.label}</option>
@@ -94,20 +94,20 @@ const IKON = {
   }
 
   <div class="ringkasan mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-    <div class="kartu-angka bg-merah-600 text-white">
-      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
+    <div class="kartu-angka kartu-sorot">
+      <span class="ikon-kartu">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={IKON.orang} />
         </svg>
       </span>
-      <span class="kartu-angka-label !text-white/80">Total Pelanggan</span>
+      <span class="kartu-angka-label">Total Pelanggan</span>
       <span class="kartu-angka-nilai">{summary.customer_total}</span>
-      <span class="kartu-angka-bantu !text-white/70">aktif {summary.active_customers} · baru {summary.new_customers} · {label}</span>
+      <span class="kartu-angka-bantu">aktif {summary.active_customers} · baru {summary.new_customers} · {label}</span>
     </div>
 
     <div class="kartu-angka">
       <div class="flex items-start justify-between gap-2">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+        <span class="ikon-kartu">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d={IKON.tambah} />
           </svg>
@@ -120,7 +120,7 @@ const IKON = {
     </div>
 
     <div class="kartu-angka">
-      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+      <span class="ikon-kartu">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={IKON.struk} />
         </svg>
@@ -133,7 +133,7 @@ const IKON = {
     </div>
 
     <div class="kartu-angka">
-      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+      <span class="ikon-kartu">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={IKON.ulang} />
         </svg>
@@ -144,7 +144,7 @@ const IKON = {
     </div>
 
     <div class="kartu-angka">
-      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+      <span class="ikon-kartu">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={IKON.bintang} />
         </svg>
@@ -157,7 +157,7 @@ const IKON = {
     </div>
 
     <div class="kartu-angka">
-      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-garis-lembut)] text-merah-700">
+      <span class="ikon-kartu">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={IKON.tanda} />
         </svg>
@@ -242,7 +242,7 @@ const IKON = {
                     </span>
                   </div>
                   <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
-                    <div class="h-full rounded-full bg-merah-600" style={`width:${bagian}%`} />
+                    <div class="h-full rounded-full bg-oranye-600" style={`width:${bagian}%`} />
                   </div>
                 </li>
               );
@@ -300,7 +300,7 @@ const IKON = {
                   <span class="shrink-0 tabular-nums">{rupiah(r.revenue)}</span>
                 </div>
                 <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-garis-lembut)]">
-                  <div class="h-full rounded-full bg-merah-600" style={`width:${Math.max(1, lebar)}%`} />
+                  <div class="h-full rounded-full bg-oranye-600" style={`width:${Math.max(1, lebar)}%`} />
                 </div>
                 <p class="mt-1 text-xs text-[var(--color-teks-lembut)]">
                   {r.customer_count} pelanggan · {r.transaction_count} order
