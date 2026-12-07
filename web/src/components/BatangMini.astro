@@ -23,12 +23,12 @@ const terakhir = nilai.length - 1;
       <span
         class:list={[
           'block w-full max-w-6 rounded-md',
-          i === terakhir ? (gelap ? 'bg-oranye-500' : 'bg-tinta') : gelap ? 'bg-white/20' : 'bg-[var(--color-ceruk-tekan)]',
+          i === terakhir ? 'bg-teks' : gelap ? 'bg-black/15' : 'bg-[var(--color-ceruk-tekan)]',
         ]}
         style={`height:${v > 0 ? Math.max(8, (v / puncak) * 100) : 4}%`}
         aria-hidden="true"
       />
-      <span class:list={['text-[0.625rem] leading-none', gelap ? 'text-white/75' : 'text-[var(--color-teks-lembut)]', i === terakhir && 'font-semibold']} aria-hidden="true">
+      <span class:list={['text-[0.625rem] leading-none', gelap ? 'text-teks/80' : 'text-[var(--color-teks-lembut)]', i === terakhir && 'font-semibold']} aria-hidden="true">
         {label[i]}
       </span>
     </li>

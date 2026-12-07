@@ -79,7 +79,7 @@ const sekarang = Date.now();
           <th>Tenggat</th>
           <th>Status</th>
           {owner && <th>Pengepak</th>}
-          <th><span class="sr-only">Aksi</span></th>
+          <th class="max-lg:hidden"><span class="sr-only">Aksi</span></th>
         </tr>
       </thead>
       <tbody>
@@ -109,7 +109,7 @@ const sekarang = Date.now();
                 <td data-label="Pengiriman" class="text-[var(--color-teks-lembut)]">
                   {t.platform_name} · {LABEL_PENGIRIMAN[t.sla_type] ?? t.sla_type}
                 </td>
-                <td data-label="Tenggat" class="whitespace-nowrap">
+                <td data-label="Tenggat" class="lg:whitespace-nowrap">
                   {t.sla_deadline ? (
                     <span class:list={['tabular-nums', 'text-red-700', telat && 'font-semibold']}>
                       {waktu(t.sla_deadline)}
@@ -125,7 +125,7 @@ const sekarang = Date.now();
                 {owner && (
                   <td data-label="Pengepak" class="text-[var(--color-teks-lembut)]">{t.assigned_to_name ?? '—'}</td>
                 )}
-                <td class="text-right max-md:hidden">
+                <td class="text-right max-lg:hidden">
                   <a class="tombol-halus" href={`/tiket/${t.id}`}>Buka</a>
                 </td>
               </tr>

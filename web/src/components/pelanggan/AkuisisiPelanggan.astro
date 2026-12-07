@@ -47,7 +47,7 @@ function tinggi(nilai: number): string {
                 title={`${labelButir(t.start, butir, true)}: ${t.new_customers} baru, ${t.returning_customers} kembali`}
               >
                 <div class="flex h-full items-end justify-center gap-px">
-                  <div class="w-2/5 max-w-4 rounded-t bg-tinta" style={`height:${tinggi(t.new_customers)}`} />
+                  <div class="w-2/5 max-w-4 rounded-t bg-teks" style={`height:${tinggi(t.new_customers)}`} />
                   <div class="w-2/5 max-w-4 rounded-t bg-oranye-600" style={`height:${tinggi(t.returning_customers)}`} />
                 </div>
                 <span
@@ -66,7 +66,7 @@ function tinggi(nilai: number): string {
 
         <p class="mt-4 flex flex-wrap gap-4 text-xs text-[var(--color-teks-lembut)]">
           <span class="flex items-center gap-1.5">
-            <span class="inline-block h-2.5 w-2.5 rounded-sm bg-tinta" />
+            <span class="inline-block h-2.5 w-2.5 rounded-sm bg-teks" />
             Baru (batang kiri): {totalBaru}
           </span>
           <span class="flex items-center gap-1.5">

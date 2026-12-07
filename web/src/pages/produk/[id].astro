@@ -821,7 +821,7 @@ const DEKAT_KEDALUWARSA = 30;
             ) : (
               <Fragment>
                 <div class="kartu-rapat mb-3 overflow-x-auto">
-                  <table class="tabel">
+                  <table class="tabel tabel-kartu">
                     <thead>
                       <tr>
                         <th>No. Batch</th>
@@ -845,16 +845,16 @@ const DEKAT_KEDALUWARSA = 30;
                         const borang = `batch-${b.id}`;
                         return (
                           <tr>
-                            <td class="font-mono text-xs">
+                            <td class="font-mono" data-judul>
                               {b.batch_number ?? '—'}
                               <form method="POST" id={borang}>
                                 <input type="hidden" name="aksi" value="ubah-batch" />
                                 <input type="hidden" name="batch_id" value={b.id} />
                               </form>
                             </td>
-                            <td class="sel-angka text-[var(--color-teks-lembut)]">{b.quantity}</td>
+                            <td class="sel-angka text-[var(--color-teks-lembut)]" data-label="Masuk">{b.quantity}</td>
                             {/* Sisa nol berarti batch habis keluar; barisnya tetap tampil sebagai riwayat kiriman. */}
-                            <td class="sel-angka">
+                            <td class="sel-angka" data-label="Sisa">
                               {b.remaining_qty === 0 ? (
                                 <span class="text-[var(--color-teks-samar)]">habis</span>
                               ) : (
@@ -862,12 +862,12 @@ const DEKAT_KEDALUWARSA = 30;
                               )}
                             </td>
                             {/* Batch lama sebelum kolom harga beli ada tak punya harga, dan tanpa jalan ini laporan laba menghitungnya nol selamanya. */}
-                            <td class="text-right">
+                            <td class="text-right" data-label="Harga beli">
                               <label class="sr-only" for={`hb_${b.id}`}>
                                 Harga beli batch {b.batch_number ?? ''}
                               </label>
                               <input
-                                class="kolom w-28 text-right"
+                                class="kolom w-28 min-w-0 text-right"
                                 id={`hb_${b.id}`}
                                 form={borang}
                                 name="purchase_price"
@@ -879,13 +879,13 @@ const DEKAT_KEDALUWARSA = 30;
                               />
                             </td>
                             {/* Tanggal kedaluwarsa menentukan urutan FEFO dan peringatan merah di daftar; dikosongkan berarti barangnya tak punya kedaluwarsa. */}
-                            <td>
+                            <td class="max-md:flex-wrap" data-label="Kedaluwarsa">
                               <label class="sr-only" for={`exp_${b.id}`}>
                                 Kedaluwarsa batch {b.batch_number ?? ''}
                               </label>
                               <input
                                 class:list={[
-                                  'kolom w-40',
+                                  'kolom w-40 max-md:ml-auto',
                                   dekat ? 'font-semibold text-red-600' : '',
                                 ]}
                                 id={`exp_${b.id}`}
@@ -896,12 +896,12 @@ const DEKAT_KEDALUWARSA = 30;
                               />
                             </td>
                             {/* Lokasi harus bisa dikoreksi karena barang dipindah antar rak, dan lokasi usang menyesatkan pengepak. */}
-                            <td>
+                            <td data-label="Lokasi">
                               <label class="sr-only" for={`lok_${b.id}`}>
                                 Lokasi batch {b.batch_number ?? ''}
                               </label>
                               <input
-                                class="kolom w-36"
+                                class="kolom w-36 min-w-0"
                                 id={`lok_${b.id}`}
                                 form={borang}
                                 name="storage_location"
@@ -909,7 +909,7 @@ const DEKAT_KEDALUWARSA = 30;
                                 placeholder="mis. Rak A3"
                               />
                             </td>
-                            <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]">
+                            <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]" data-label="Diterima">
                               {waktu(b.received_at)}
                             </td>
                             <td class="whitespace-nowrap text-right">

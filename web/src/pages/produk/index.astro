@@ -258,7 +258,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
         <span
           class:list={[
             'lencana ml-1.5',
-            t.nilai === tab ? 'bg-white/25 text-white' : 'bg-[var(--color-ceruk)] text-[var(--color-teks-lembut)]',
+            t.nilai === tab ? 'bg-black/10 text-teks' : 'bg-[var(--color-ceruk)] text-[var(--color-teks-lembut)]',
           ]}
         >
           {hitungTab(t.nilai)}
@@ -464,7 +464,7 @@ const bawaSaringan = titipan ? `?dari=${encodeURIComponent(titipan)}` : '';
                         <img src={fotoKecil(p.image_url)} alt="" loading="lazy" decoding="async" class="h-full w-full rounded object-cover" />
                       )}
                     </span>
-                    <div class="min-w-0">
+                    <div class="min-w-40">
                       <a class="font-medium hover:underline" href={`/produk/${p.id}${bawaSaringan}`}>
                         {p.name}
                       </a>

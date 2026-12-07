@@ -27,7 +27,7 @@ const { label, keterangan, seri, berjalan = false, tinggi = 'h-56', ringkasan } 
 const W = 1000;
 const H = 300;
 const n = label.length;
-const WARNA = { tinta: 'var(--color-tinta)', oranye: 'var(--color-oranye-600)' } as const;
+const WARNA = { tinta: 'var(--color-teks)', oranye: 'var(--color-oranye-600)' } as const;
 const uid = `ga${Math.random().toString(36).slice(2, 8)}`;
 
 const semua = seri.flatMap((s) => s.nilai);
@@ -120,7 +120,7 @@ const lebarKolom = n > 1 ? 100 / (n - 1) : 100;
                 />
               ))}
               <span
-                class:list={['pointer-events-none absolute -top-2 z-10 -translate-y-full w-max max-w-40 sm:max-w-none rounded-xl bg-tinta px-3 py-2 text-xs text-white opacity-0 shadow-apung transition-opacity group-hover:opacity-100', arahTooltip]}
+                class:list={['pointer-events-none absolute -top-2 z-10 -translate-y-full w-max max-w-40 sm:max-w-none rounded-xl bg-tinta px-3 py-2 text-xs text-teks opacity-0 shadow-apung transition-opacity group-hover:opacity-100', arahTooltip]}
                 aria-hidden="true"
               >
                 {keterangan[i]}

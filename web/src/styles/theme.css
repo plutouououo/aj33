@@ -3,22 +3,22 @@
 
 /* Sistem visual AJ33 (rujukan docs/panduan-ui.md); oranye merek untuk aksi utama, tinta untuk struktur, merah `bahaya` khusus galat dan aksi merusak, jangan ditukar. */
 @theme {
-  /* Oranye merek (logo #F68927 = 500); putih di atas 500/600 gagal AA, jadi tombol oranye berteks tinta dan teks/tautan oranye memakai 700. */
-  --color-oranye-50: #fff6ed;
-  --color-oranye-100: #feead5;
-  --color-oranye-200: #fdd2aa;
-  --color-oranye-300: #fbb475;
-  --color-oranye-400: #f99b47;
-  --color-oranye-500: #f68927;
-  --color-oranye-600: #e06e0c;
-  --color-oranye-700: #aa4d09;
-  --color-oranye-800: #8c3f0d;
-  --color-oranye-900: #713510;
-  --color-oranye-950: #3f1a06;
+  /* Oranye merek (500 = #FE6F29); putih di atas 500/600 gagal AA, jadi tombol oranye berteks gelap dan teks/tautan oranye memakai 700. */
+  --color-oranye-50: #fff3ed;
+  --color-oranye-100: #ffe4d6;
+  --color-oranye-200: #ffc6ab;
+  --color-oranye-300: #ffa075;
+  --color-oranye-400: #fe8a4f;
+  --color-oranye-500: #fe6f29;
+  --color-oranye-600: #e8560f;
+  --color-oranye-700: #b8430c;
+  --color-oranye-800: #93350e;
+  --color-oranye-900: #772e10;
+  --color-oranye-950: #401405;
 
-  /* Tinta: warna struktur (pil aktif, kartu sorot, tooltip, kepala panel kasir); teks putih di atasnya 17:1. */
-  --color-tinta: #18181b;
-  --color-tinta-lembut: #27272a;
+  /* Tinta: warna struktur (pil aktif, kartu sorot, tooltip, kepala panel kasir); hijau muda, jadi teks di atasnya harus gelap (`teks`), bukan putih. */
+  --color-tinta: #a9f03b;
+  --color-tinta-lembut: #97dd2a;
 
   /* Kuning murni hanya untuk status "menunggu tindakan", sengaja jauh dari oranye merek agar tak tertukar. */
   --color-kuning-50: #fefce8;
@@ -104,12 +104,12 @@
 
   /* Aksi utama halaman, satu saja per layar agar tidak ada dua "yang ini dulu". */
   .tombol-utama {
-    @apply tombol bg-oranye-500 text-tinta hover:bg-oranye-400;
+    @apply tombol bg-oranye-500 text-teks hover:bg-oranye-400;
   }
 
   /* Aksi sekunder yang tetap kuat (mis. "Perbarui keranjang"); pil tinta seperti item aktif, tidak bersaing dengan oranye aksi utama. */
   .tombol-tinta {
-    @apply tombol bg-tinta text-white hover:bg-tinta-lembut;
+    @apply tombol bg-tinta text-teks hover:bg-tinta-lembut;
   }
 
   /* Tombol ikon bulat 44 px (pojok kartu, aksi topbar); selalu butuh `aria-label` karena tak berteks. */
@@ -151,9 +151,9 @@
     @apply rounded-kartu bg-[var(--color-permukaan)] p-5 shadow-kartu md:p-6 print:border print:border-[var(--color-garis)];
   }
 
-  /* Kartu tanpa padding untuk isi yang mengatur paddingnya sendiri (tabel, daftar berpembatas). */
+  /* Kartu tanpa padding untuk tabel dan daftar; `relative` menahan `sr-only` di tabel yang digeser agar tak melebarkan halaman. */
   .kartu-rapat {
-    @apply overflow-hidden rounded-kartu bg-[var(--color-permukaan)] shadow-kartu
+    @apply relative overflow-hidden rounded-kartu bg-[var(--color-permukaan)] shadow-kartu
            print:border print:border-[var(--color-garis)];
   }
 
@@ -162,15 +162,15 @@
     @apply flex flex-col gap-1.5 rounded-kartu bg-[var(--color-permukaan)] p-5 shadow-kartu
            print:border print:border-[var(--color-garis)];
   }
-  /* Kartu angka sorotan (satu per layar, mis. omzet): tinta berteks putih, label dan bantu dilunakkan tapi tetap di atas 4.5:1. */
+  /* Kartu angka sorotan (satu per layar, mis. omzet): tinta berteks gelap, label dan bantu dilunakkan tapi tetap di atas 4.5:1. */
   .kartu-sorot {
-    @apply bg-tinta text-white;
+    @apply bg-tinta text-teks;
   }
   .kartu-sorot :is(.kartu-angka-label, .kartu-angka-bantu) {
-    @apply text-white/75;
+    @apply text-teks/80;
   }
   .kartu-sorot .ikon-kartu {
-    @apply bg-white/10 text-white;
+    @apply bg-black/10 text-teks;
   }
   /* Kotak ikon di label kartu angka: lingkaran ceruk, ikon tinta. */
   .ikon-kartu {
@@ -258,6 +258,10 @@
   .tabel tbody td :is(a, button) {
     @apply -my-3 inline-flex min-h-11 items-center;
   }
+  /* Tautan teks butuh padding setara `-my-3`, kalau tidak nama yang turun dua baris menimpa keterangan di bawahnya. */
+  .tabel tbody td a:not(.aksi-baris, [class*='tombol']) {
+    @apply py-3;
+  }
 
   /* Kotak centang tetap 16 px dan label pembungkus memberi area sentuh 44 px; margin negatif menjaga tata letak sel. */
   .kotak-sentuh {
@@ -295,6 +299,9 @@
     }
     .tabel-kartu tbody td :is(a, button) {
       @apply my-0 min-h-0;
+    }
+    .tabel-kartu tbody td a:not(.aksi-baris, [class*='tombol']) {
+      @apply py-0;
     }
     .tabel-kartu tbody tr:hover td {
       @apply bg-transparent;
@@ -372,7 +379,7 @@
   }
   .nav-tautan-aktif {
     @apply flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-tinta px-4 py-2.5
-           text-sm font-semibold text-white;
+           text-sm font-semibold text-teks;
   }
 
   /* Rel ikon menu utama seperti referensi: tombol bulat putih, aktif lingkaran tinta; nama menu muncul sebagai tooltip saat hover atau fokus keyboard. */
@@ -381,21 +388,21 @@
            text-[var(--color-teks)] transition-colors hover:bg-[var(--color-ceruk-tekan)];
   }
   .rel-tautan[aria-current='page'] {
-    @apply bg-tinta text-white;
+    @apply bg-tinta text-teks;
   }
   .rel-label {
     @apply pointer-events-none absolute left-full top-1/2 z-40 ml-3 -translate-y-1/2 whitespace-nowrap
-           rounded-full bg-tinta px-3 py-1.5 text-xs font-semibold text-white opacity-0
+           rounded-full bg-tinta px-3 py-1.5 text-xs font-semibold text-teks opacity-0
            shadow-apung transition-opacity;
   }
   .rel-tautan:hover .rel-label,
   .rel-tautan:focus-visible .rel-label {
     @apply opacity-100;
   }
-  /* Jumlah peringatan di pojok lonceng notifikasi; oranye berteks tinta, cincin dasar memisahkannya dari tombol. */
+  /* Jumlah peringatan di pojok lonceng notifikasi; oranye berteks gelap, cincin dasar memisahkannya dari tombol. */
   .lencana-menu {
     @apply absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-oranye-500 px-1
-           text-[0.625rem] font-bold tabular-nums leading-none text-tinta ring-2 ring-[var(--color-dasar)];
+           text-[0.625rem] font-bold tabular-nums leading-none text-teks ring-2 ring-[var(--color-dasar)];
   }
 
   /* --- Bilah tab bawah ponsel ------------------------------------------ */
@@ -412,7 +419,7 @@
     @apply font-semibold text-[var(--color-teks)];
   }
   .tab-bawah-aktif > svg {
-    @apply bg-tinta text-white;
+    @apply bg-tinta text-teks;
   }
 
   /* --- Remah roti ----------------------------------------------------- */
@@ -447,7 +454,7 @@
            border-transparent px-3 text-sm font-medium
            text-[var(--color-teks-lembut)] transition-colors
            hover:border-[var(--color-garis)] hover:text-[var(--color-teks)]
-           aria-[current]:border-tinta aria-[current]:text-[var(--color-teks)];
+           aria-[current]:border-teks aria-[current]:text-[var(--color-teks)];
   }
 
   /* Sasaran lompatan memakai scroll-margin agar judul tak tertutup bilah tab; `:target` menyorot bagian tujuan, bukan tabnya (lihat panduan-ui.md). */
@@ -493,7 +500,7 @@
            hover:bg-[var(--color-ceruk-tekan)];
   }
   .pil-aktif {
-    @apply pil border-tinta bg-tinta text-white;
+    @apply pil border-tinta bg-tinta text-teks;
   }
 
   /* --- Kartu produk kasir ---------------------------------------------- */
@@ -526,7 +533,7 @@
   .lencana-jumlah {
     @apply absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center
            rounded-full bg-tinta px-1.5 text-xs font-bold tabular-nums
-           text-white;
+           text-teks;
   }
 
   /* Satu-satunya jalan ke detail dan batch untuk barang yang sekali ketuk langsung masuk keranjang; 44 px agar tak salah ketuk dengan kartunya. */
@@ -557,7 +564,7 @@
   }
   .kepala-panel {
     @apply flex items-center justify-between gap-2 bg-tinta px-4 py-2.5
-           text-xs font-bold uppercase tracking-wider text-white;
+           text-xs font-bold uppercase tracking-wider text-teks;
   }
   /* Satu baris = satu (produk, batch) seperti baris di `POST /transactions`; nama dan batch satu baris penuh, jumlah/kendali/subtotal di baris kedua. */
   .baris-keranjang {

@@ -39,15 +39,15 @@ angka besar tebal. Aksen hijau di referensi diganti oranye logo.
 
 | Peran | Token | Nilai | Dipakai untuk |
 | --- | --- | --- | --- |
-| **Oranye merek** | `oranye-50` … `oranye-950` | `oranye-500` `#f68927` (warna logo) | Latar tombol aksi utama, avatar, kartu produk terpilih, lencana *berjalan*, peta panas |
-| **Teks oranye** | `oranye-700` | `#aa4d09` | Tautan, angka/teks beraksen, garis fokus |
-| **Tinta** | `tinta`, `tinta-lembut` | `#18181b` | Menu dan tab aktif, kartu angka sorotan (`.kartu-sorot`), kepala panel kasir, lencana jumlah, seri utama grafik |
+| **Oranye merek** | `oranye-50` … `oranye-950` | `oranye-500` `#fe6f29` | Latar tombol aksi utama, avatar, kartu produk terpilih, lencana *berjalan*, peta panas |
+| **Teks oranye** | `oranye-700` | `#b8430c` | Tautan, angka/teks beraksen, garis fokus |
+| **Tinta** | `tinta`, `tinta-lembut` | `#a9f03b` (hijau muda, teks di atasnya `teks`) | Menu dan tab aktif, kartu angka sorotan (`.kartu-sorot`), kepala panel kasir, lencana jumlah |
 | **Merah bahaya** | `red-*` bawaan Tailwind | `red-600` `#dc2626` | Galat, stok menipis, aksi merusak |
 
-**Teks putih tidak pernah di atas oranye 500/600** — kontrasnya cuma 2,46:1.
-Tombol oranye memakai teks tinta (7,19:1), teks oranye di atas putih atau abu
+**Teks putih tidak pernah di atas oranye 500/600** — kontrasnya cuma sekitar 2,8:1.
+Tombol oranye memakai teks gelap `teks` (sekitar 6:1), teks oranye di atas putih atau abu
 memakai `oranye-700` (≥4,75:1). Palet oranye pernah ditinggalkan karena teks
-putihnya tak terbaca (lihat `status-proyek.md`); pasangan teks tinta ini
+putihnya tak terbaca (lihat `status-proyek.md`); pasangan teks gelap ini
 jawabannya. Oranye juga tidak pernah dipakai untuk galat, supaya tombol
 "Simpan" tidak terbaca sebagai peringatan.
 
@@ -145,7 +145,7 @@ digitnya sejajar dan selisih besaran terlihat dari panjangnya.
   `<h1>` sendiri — kalau ada dua, pembaca layar mengumumkan halaman punya dua
   judul. Layar kerja yang tingginya dihitung pas layar (kasir) memakai prop
   `judulTersembunyi`: judulnya tetap ada untuk pembaca layar.
-- Kanan topbar: avatar inisial (oranye, teks tinta) dengan nama di `xl`, dan
+- Kanan topbar: avatar inisial (oranye, teks gelap) dengan nama di `xl`, dan
   tombol Keluar.
 - **Jejak klik**: skrip AppShell mencatat klik `a`, `button`, `summary`,
   `label` ke tabel `jejak_ui` lewat `/jejak` (sendBeacon saat halaman
@@ -185,8 +185,8 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 
 | Kelas | Kapan |
 | --- | --- |
-| `.tombol-utama` | Aksi utama: pil oranye, teks tinta. **Satu saja per layar** — kalau ada dua, keduanya berhenti terbaca sebagai "yang ini dulu" |
-| `.tombol-tinta` | Aksi sekunder yang tetap kuat, mis. "Perbarui keranjang": pil tinta, teks putih |
+| `.tombol-utama` | Aksi utama: pil oranye, teks gelap. **Satu saja per layar** — kalau ada dua, keduanya berhenti terbaca sebagai "yang ini dulu" |
+| `.tombol-tinta` | Aksi sekunder yang tetap kuat, mis. "Perbarui keranjang": pil tinta, teks gelap |
 | `.tombol-halus` | Aksi pendamping yang setara pentingnya, mis. "Import" di sebelah "Tambah" |
 | `.tombol-ikon` | Tombol bulat 44px tanpa teks (↗ di pojok kartu, gerigi di topbar). **Wajib `aria-label`** |
 | `.tombol-bahaya` | Aksi merusak yang tidak bisa dibatalkan |
@@ -198,7 +198,7 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 | --- | --- |
 | `.kartu` | Wadah umum, sudah berisi padding |
 | `.kartu-rapat` | Wadah untuk isi yang mengatur paddingnya sendiri: tabel, daftar berpembatas |
-| `.kartu-angka` + `.kartu-sorot` | Kartu satu angka; `.kartu-sorot` menjadikannya tinta berteks putih untuk satu angka terpenting per layar (mis. omzet) |
+| `.kartu-angka` + `.kartu-sorot` | Kartu satu angka; `.kartu-sorot` menjadikannya tinta berteks gelap untuk satu angka terpenting per layar (mis. omzet) |
 | `.ikon-kartu` | Lingkaran ikon di label kartu angka |
 | `.daftar-ceruk` / `.baris-ceruk` | Daftar ringkas di dalam kartu: tiap baris sub-kartu abu, bukan tabel bergaris |
 | `.kolom-pil` | Tambahan untuk `.kolom` di bilah saringan (tanggal, periode) agar berbentuk chip |
@@ -207,7 +207,7 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 
 ### Grafik
 
-- **`components/GrafikArea.astro`** — grafik area halus (omzet tinta, laba
+- **`components/GrafikArea.astro`** — grafik area halus (omzet gelap `teks`, laba
   kotor oranye-600) seperti referensi. `d3-shape`/`d3-scale` hanya menghitung
   path SVG di server, jadi grafik tampil tanpa JS; titik, garis bantu, dan
   tooltip hitam muncul lewat CSS `:hover`, dan tiap titik membawa teks
@@ -216,7 +216,7 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
   `lib/laporan.ts`), supaya hari ini tidak terbaca sebagai penurunan. Dipakai
   di Dasbor (30 hari, dari `trend` di `/dashboard`) dan Laporan Ringkasan.
 - **`components/BatangMini.astro`** — batang mini tujuh hari di kartu angka;
-  hari ini disorot (tinta, atau oranye di atas `.kartu-sorot` dengan prop
+  hari ini disorot gelap `teks` (di atas `.kartu-sorot` pakai prop
   `gelap`), hari lain samar.
 
 ### Kolom isian
@@ -481,7 +481,7 @@ tanpa pustaka grafik. Aturannya:
 
 - **Lima tingkat warna** dari skala `oranye-*` (merek): `bg-oranye-50`, `100`,
   `300`, `500`, `700` menurut porsi terhadap nilai maksimum (≤20%, ≤40%, ≤60%,
-  ≤80%, sisanya). Teks tinta sampai tingkat 500, **teks putih hanya di 700**
+  ≤80%, sisanya). Teks gelap sampai tingkat 500, **teks putih hanya di 700**
   (putih di atas 500 cuma 2,46:1). Merah bahaya `red-*` tidak dipakai.
 - **Setiap sel memuat angkanya sebagai teks** (jumlah transaksi atau persen
   retensi), bukan hanya warna. Peta waktu menambah `title` dan `sr-only`
@@ -523,8 +523,8 @@ Yang tidak boleh dilewat:
 - Menu aktif ditandai `aria-current="page"`, bukan hanya warna.
 - Status tidak pernah disampaikan lewat warna saja — lencana selalu berisi
   teks statusnya.
-- Kontras: oranye `500` dengan teks tinta, teks oranye memakai `700`, tinta
-  dengan teks putih, kuning dengan teks gelap. Jangan membalik pasangan ini.
+- Kontras: oranye `500` dengan teks gelap, teks oranye memakai `700`, tinta
+  dan kuning dengan teks gelap. Jangan membalik pasangan ini.
 
 ## Menambah komponen baru
 

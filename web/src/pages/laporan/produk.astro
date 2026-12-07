@@ -53,7 +53,7 @@ function marjin(laba: number, omzet: number): string {
   <TabLaporan slot="subnav" saringan={saringan} />
 
   <SaringanPeriode saringan={saringan} aktifTambahan={urut !== 'profit' ? 1 : 0}>
-    <div>
+    <div class="md:!min-w-40">
       <label class="label" for="urut">Urutkan</label>
       <select class="kolom kolom-pil" id="urut" name="urut">
         {URUTAN.map((u) => (
@@ -100,6 +100,7 @@ function marjin(laba: number, omzet: number): string {
             laporan.data.map((p) => (
               <tr>
                 <td data-judul>
+                  <div class="md:min-w-40">
                   {p.product_id ? (
                     <a class="font-medium hover:underline" href={`/produk/${p.product_id}`}>{p.name}</a>
                   ) : (
@@ -109,6 +110,7 @@ function marjin(laba: number, omzet: number): string {
                     {p.sku ?? 'Tanpa SKU'}
                     {p.items_without_cost > 0 && <span class="ml-1 font-medium text-kuning-700">· HPP belum lengkap</span>}
                   </span>
+                  </div>
                 </td>
                 <td data-label="Terjual" class="sel-angka">{p.qty}</td>
                 <td data-label="Kg" class="sel-angka text-[var(--color-teks-lembut)]">{p.sold_kg === null ? '—' : kg(p.sold_kg)}</td>
