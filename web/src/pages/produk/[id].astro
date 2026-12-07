@@ -299,10 +299,12 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
 
 const terakhir = !!induk && induk.variants.length <= 1;
 
-// Bagian yang ada di halaman ini; varian tak punya sub-varian sehingga tabnya menyesuaikan.
+// Backend menolak varian pertama selama produk masih berstok, dan varian tak punya sub-varian.
+const bagianVarian = !!produk && !produk.parent_id && (punyaVarian || produk.stock_qty === 0);
+
 const BAGIAN = [
   { id: 'data', judul: 'Data Produk' },
-  ...(produk && !produk.parent_id ? [{ id: 'varian', judul: 'Varian' }] : []),
+  ...(bagianVarian ? [{ id: 'varian', judul: 'Varian' }] : []),
   { id: 'batch', judul: 'Batch & Stok' },
   { id: 'hapus', judul: 'Hapus' },
 ];
@@ -546,12 +548,12 @@ const DEKAT_KEDALUWARSA = 30;
           </section>
 
           {/* Bagian: Varian */}
-          {!produk.parent_id && (
+          {bagianVarian && (
             <section id="varian" class="kartu sasaran-bagian" aria-labelledby="j-varian">
               <h2 id="j-varian" class="mb-4 font-semibold">Varian</h2>
 
               <div class="kartu-rapat mb-4 overflow-x-auto">
-                <table class="tabel">
+                <table class="tabel tabel-kartu">
                   <thead>
                     <tr>
                       <th>SKU</th>
@@ -567,28 +569,33 @@ const DEKAT_KEDALUWARSA = 30;
                   <tbody>
                     {produk.variants.map((v) => (
                       <tr>
-                        <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]">
+                        <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)] max-md:hidden">
                           {v.sku ?? '—'}
                         </td>
-                        <td class="font-medium">{v.name}</td>
-                        <td>
+                        <td class="font-medium" data-judul>
+                          {v.name}
+                          <span class="block text-xs font-normal text-[var(--color-teks-lembut)] md:hidden">{v.sku ?? '—'}</span>
+                        </td>
+                        <td data-label="Teks variasi Shopee">
                           {v.seo_name?.trim() ? (
                             v.seo_name
                           ) : (
                             <span class="text-red-600">— belum diisi —</span>
                           )}
                         </td>
-                        <td>{v.variant_grade ?? '—'}</td>
-                        <td>{v.variant_size === null ? '—' : kg(v.variant_size)}</td>
-                        <td class="sel-angka">
-                          {rupiah(v.price)}
-                          {v.price_wholesale !== null && (
-                            <span class="block text-xs text-[var(--color-teks-lembut)]">
-                              grosir {rupiah(v.price_wholesale)}
-                            </span>
-                          )}
+                        <td data-label="Grade">{v.variant_grade ?? '—'}</td>
+                        <td data-label="Ukuran">{v.variant_size === null ? '—' : kg(v.variant_size)}</td>
+                        <td class="sel-angka" data-label="Harga">
+                          <span>
+                            {rupiah(v.price)}
+                            {v.price_wholesale !== null && (
+                              <span class="block text-xs text-[var(--color-teks-lembut)]">
+                                grosir {rupiah(v.price_wholesale)}
+                              </span>
+                            )}
+                          </span>
                         </td>
-                        <td class="sel-angka">{v.stock_qty}</td>
+                        <td class="sel-angka" data-label="Stok">{v.stock_qty}</td>
                         <td class="text-right">
                           <a class="aksi-baris" href={`/produk/${v.id}`}>Kelola</a>
                           {produk.variants.length > 1 ? (
@@ -620,8 +627,8 @@ const DEKAT_KEDALUWARSA = 30;
                 <h3 class="mb-2 font-semibold">Tautkan produk yang sudah ada</h3>
                 {produk.variant_count === 0 && (
                   <p class="isian-bantu mb-2">
-                    Menautkan varian pertama menjadikan produk ini induk: hanya bisa saat stoknya 0
-                    (sekarang {produk.stock_qty}) dan tidak ada di tugas packing yang belum selesai.
+                    Menautkan varian pertama menjadikan produk ini induk: hanya bisa bila tidak ada di
+                    tugas packing yang belum selesai.
                     Harga dan stok produk ini tidak dipakai lagi.
                   </p>
                 )}
