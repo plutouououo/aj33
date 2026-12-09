@@ -105,23 +105,26 @@ pub async fn catat_label(pool: &PgPool, labels: Vec<LabelShopee>) -> AppResult<V
         let mut baris = Vec::with_capacity(siap.items.len());
         let mut masalah = Vec::new();
         for item in &siap.items {
-            let product_id = match repo::cari_sku_label(pool, &item.sku).await? {
-                CocokSku::Langsung(id) => Ok(id),
-                CocokSku::Induk(varian) => {
-                    pilih_varian(&item.sku, item.variation.as_deref(), &varian)
-                }
+            let susunan = item
+                .variation
+                .as_deref()
+                .map(susunan_variasi)
+                .unwrap_or_default();
+            let cocok = match repo::cari_sku_label(pool, &item.sku).await? {
+                CocokSku::Langsung(id) => Ok((id, susunan.first().cloned())),
+                CocokSku::Induk(varian) => pilih_dari_susunan(&item.sku, &susunan, &varian),
                 CocokSku::Tidak => Err(format!(
                     "SKU {} tidak ada di produk aktif. Samakan SKU di Shopee dengan SKU di app.",
                     item.sku
                 )),
             };
 
-            match product_id {
-                Ok(product_id) => baris.push(LabelBarisBaru {
+            match cocok {
+                Ok((product_id, variation)) => baris.push(LabelBarisBaru {
                     product_id,
                     name: item.name.clone(),
                     sku: item.sku.clone(),
-                    variation: item.variation.clone(),
+                    variation,
                     qty: item.qty,
                 }),
                 Err(pesan) => masalah.push(pesan),
@@ -352,6 +355,63 @@ fn pilih_varian(sku: &str, variasi: Option<&str>, varian: &[VarianLabel]) -> Res
     }
 }
 
+const MAKS_SAMBUNGAN_DICOBA: usize = 4;
+
+/// Spasi di titik pindah baris hilang dari PDF, jadi tiap sambungan dicoba dan yang pertama adalah dugaan untuk ditampilkan.
+fn susunan_variasi(teks: &str) -> Vec<String> {
+    let mut baris = teks
+        .split('\n')
+        .map(|b| b.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|b| !b.is_empty());
+    let Some(awal) = baris.next() else {
+        return Vec::new();
+    };
+
+    let mut hasil = vec![awal];
+    for (i, b) in baris.enumerate() {
+        let terpotong =
+            hasil[0].ends_with(char::is_alphabetic) && b.starts_with(char::is_lowercase);
+        let pemisah = if terpotong { ["", " "] } else { [" ", ""] };
+        let dicoba = if i < MAKS_SAMBUNGAN_DICOBA { 2 } else { 1 };
+        hasil = hasil
+            .iter()
+            .flat_map(|h| {
+                pemisah.iter().take(dicoba).map({
+                    let b = &b;
+                    move |p| format!("{h}{p}{b}")
+                })
+            })
+            .collect();
+    }
+    hasil
+}
+
+/// Semua susunan yang cocok harus menunjuk varian yang sama, selain itu dianggap ragu.
+fn pilih_dari_susunan(
+    sku: &str,
+    susunan: &[String],
+    varian: &[VarianLabel],
+) -> Result<(Uuid, Option<String>), String> {
+    let mut cocok = susunan.iter().filter_map(|teks| {
+        pilih_varian(sku, Some(teks), varian)
+            .ok()
+            .map(|id| (id, teks))
+    });
+
+    let Some((id, teks)) = cocok.next() else {
+        let dugaan = susunan.first().map(String::as_str);
+        return pilih_varian(sku, dugaan, varian).map(|id| (id, dugaan.map(Into::into)));
+    };
+    if cocok.any(|(lain, _)| lain != id) {
+        return Err(format!(
+            "Variasi \"{}\" pada SKU {sku} cocok dengan lebih dari satu varian. Varian di app: {}.",
+            susunan[0],
+            daftar_varian(varian)
+        ));
+    }
+    Ok((id, Some(teks.clone())))
+}
+
 fn gagal(order_sn: String, pesan: String) -> HasilLabel {
     HasilLabel {
         order_sn,
@@ -416,8 +476,12 @@ fn periksa(label: &LabelShopee) -> Result<LabelSiap, String> {
         if item.qty <= 0 {
             return Err(format!("Jumlah barang SKU {sku} harus lebih dari 0."));
         }
+        // Baris baru dipertahankan untuk `susunan_variasi`; yang diperiksa hanya panjangnya.
         let variation = match item.variation.as_deref().filter(|v| !v.trim().is_empty()) {
-            Some(v) => Some(teks(v, "Variasi", 150)?),
+            Some(v) => {
+                teks(v, "Variasi", 150)?;
+                Some(v.to_string())
+            }
             None => None,
         };
         items.push(BarisLabel {
@@ -585,6 +649,35 @@ mod tests {
         assert!(pilih_varian("AYU", Some("0,9 kg afco"), &v).is_err());
         // Kata asing di sisa teks tak boleh diabaikan.
         assert!(pilih_varian("AYU", Some("0,6 kg afco karton"), &v).is_err());
+    }
+
+    #[test]
+    fn kata_variasi_yang_terpotong_baris_tetap_cocok() {
+        let v = contoh_varian();
+        for teks in [
+            "1.0 kg best chicke\nn",
+            "1.0 kg best\nchicken",
+            "1.0 k\ng best chicken",
+        ] {
+            let (id, tampil) = pilih_dari_susunan("AYU", &susunan_variasi(teks), &v).unwrap();
+            assert_eq!(id, v[3].id);
+            assert_eq!(tampil.as_deref(), Some("1.0 kg best chicken"));
+        }
+    }
+
+    #[test]
+    fn susunan_pertama_menebak_kata_terpotong_dari_huruf_kecil() {
+        assert_eq!(susunan_variasi("best chicke\nn")[0], "best chicken");
+        assert_eq!(susunan_variasi("0,6 kg\nAFCO")[0], "0,6 kg AFCO");
+        assert!(susunan_variasi("  \n ").is_empty());
+        assert_eq!(susunan_variasi("a\nb\nc\nd\ne\nf\ng").len(), 16);
+    }
+
+    #[test]
+    fn sambungan_yang_menunjuk_dua_varian_ditolak() {
+        let v = vec![varian("SUPER", None, "1"), varian("SU PER", None, "1")];
+        let susunan = susunan_variasi("1 kg su\nper");
+        assert!(pilih_dari_susunan("AYU", &susunan, &v).is_err());
     }
 
     fn varian_seo(seo: &str, kg: &str) -> VarianLabel {

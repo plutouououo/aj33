@@ -237,6 +237,7 @@ function bacaBarang(baris: Teks[][]): LabelShopee['items'] {
     const kini = barang.at(-1);
     if (!kini) break;
 
+    const variasiBaris: string[] = [];
     for (const t of nomorBaru ? b.slice(1) : b) {
       const nyasar = t.x0 < sku.x0 - 2 && t.x1 > sku.x0 && t.x1 <= variasi.x0 ? t.s.match(/^(.*\S)\s+(\S+)$/) : null;
       // Nama yang pas selebar kolomnya digabung pdfjs dengan SKU di sebelahnya menjadi satu potongan; token terakhir adalah SKU.
@@ -245,9 +246,10 @@ function bacaBarang(baris: Teks[][]): LabelShopee['items'] {
         kini.sku.push(nyasar[2]);
       } else if (t.x0 < sku.x0 - 2) kini.name.push(t.s);
       else if (t.x0 < variasi.x0 - 2) kini.sku.push(t.s.trim());
-      else if (t.x0 < qty.x0 - 2) kini.variation.push(t.s);
+      else if (t.x0 < qty.x0 - 2) variasiBaris.push(t.s);
       else kini.qty.push(t.s.trim());
     }
+    if (variasiBaris.length > 0) kini.variation.push(rapi(variasiBaris.join(' ')));
   }
 
   if (barang.length === 0) throw new Error('Label tidak memuat barang.');
@@ -255,7 +257,8 @@ function bacaBarang(baris: Teks[][]): LabelShopee['items'] {
   return barang.map((b) => {
     const jumlah = Number.parseInt(b.qty.join(''), 10);
     if (!Number.isFinite(jumlah)) throw new Error('Jumlah barang tidak terbaca.');
-    const variation = rapi(b.variation.join(' '));
+    // Pergantian baris diteruskan karena backend yang menentukan apakah di situ ada kata terpotong.
+    const variation = b.variation.join('\n');
     return {
       name: rapi(b.name.join(' ')),
       // SKU yang terpotong ke baris berikutnya disambung tanpa spasi karena SKU tak pernah berspasi.
@@ -298,12 +301,15 @@ export function bacaLabel(h: Halaman): LabelShopee {
   const kiri = (b: Teks[]) => rapi(b.filter((t) => (t.x0 + t.x1) / 2 < tengah).map((t) => t.s).join(' '));
   const kanan = (b: Teks[]) => rapi(b.filter((t) => (t.x0 + t.x1) / 2 >= tengah).map((t) => t.s).join(' '));
 
+  // Telepon, kota, dan kode sortir bisa mulai sejajar judul "Pengirim:", di kiri nama toko.
+  const sejajarPengirim = (t: Teks) => !!pengirim && Math.abs(t.x0 - pengirim.x0) < 3;
+
   // Alamat penerima berbaris rata kiri dengan "Penerima:"; teks lain di sela (kode sortir, data pengirim) tidak.
   const address = rapi(
     baris
       .slice(iPenerima + 1, iBerat - 2)
       .filter((b) => Math.abs(b[0].x0 - penerima.x0) < 3)
-      .flatMap((b) => b.filter((t) => t.x0 < kolomKanan - 1).map((t) => t.s))
+      .flatMap((b) => b.filter((t) => t.x0 < kolomKanan - 1 && !sejajarPengirim(t)).map((t) => t.s))
       .join(' '),
   );
 

@@ -358,6 +358,9 @@ owner → owner ACC di WhatsApp (di luar aplikasi) dan menekan "Selesaikan" di
 - **Telepon penerima tidak ada di label.** Shopee menyembunyikannya; nomor
   yang tercetak di blok "Pengirim" milik toko. Pelanggan dari label dikenali
   lewat nama + alamat (`source = 'marketplace'`), tanpa telepon.
+- **Alamat label Instant lama tercampur data pengirim** (telepon toko, kota,
+  kode sortir). `scripts/bersihkan-alamat-label.sql` membersihkannya, dijalankan
+  sesudah parser baru di-deploy karena pelanggan dikenali dari alamat persis.
 - **Barang dicocokkan lewat SKU** (`products.sku`, tanpa membedakan huruf
   besar-kecil, produk aktif). SKU produk tanpa varian dipakai langsung. SKU
   induk bervarian memilih satu varian anaknya dari teks kolom Variasi label
@@ -372,7 +375,13 @@ owner → owner ACC di WhatsApp (di luar aplikasi) dan menekan "Selesaikan" di
   `brand_name`/`variant_grade` varian aktif. Lebih dari satu kecocokan di
   tahap mana pun dianggap gagal: variasi kosong, tak dikenal, atau kembar
   menolak label dengan daftar varian yang ada, tak pernah menebak karena salah
-  pilih memotong stok barang lain. Nama yang tampil adalah nama di
+  pilih memotong stok barang lain. Shopee memotong teks per huruf dan spasi di
+  titik pindah baris hilang dari PDF, jadi parser meneruskan baris kolom
+  Variasi dipisah `\n` dan `susunan_variasi` mencoba kedua sambungan (dengan
+  dan tanpa spasi); semua yang cocok harus menunjuk varian yang sama. Untuk SKU
+  yang dipakai langsung, teks tampilnya hanya dugaan (huruf diikuti huruf kecil
+  dianggap kata terpotong). Alamat dan nama produk masih disambung dengan
+  spasi. Nama yang tampil adalah nama di
   app; nama Shopee hanya disimpan di `item_name_snapshot`. Label dengan SKU
   kosong atau tak dikenal ditolak per label, label lain tetap tercatat.
   Nomor pesanan yang sudah ada dijawab "sudah ada", jadi unggah ulang aman.
