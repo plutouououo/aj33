@@ -70,9 +70,6 @@ function hargaDi(p: Product, kanal: Kanal, qty = 0): number {
 const user = Astro.locals.user!;
 const token = Astro.locals.token!;
 
-/** Pengepak hanya membaca detail produk; yang menolak penjualan adalah backend, flag ini cuma menyembunyikan kendali yang pasti ditolak. */
-const bolehTransaksi = user.role !== 'pengepak';
-
 /** Satu baris keranjang = satu batch satu produk; `nama` dan `harga` hanya untuk tampilan, harga ditetapkan ulang server saat checkout. */
 interface BarisKeranjang {
   product_id: string;
@@ -128,8 +125,7 @@ let kunci = '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  // Mode lihat-saja hanya punya POST "Terapkan" saringan, jadi aksi transaksi tidak bisa masuk lewat request rakitan.
-  const aksi = bolehTransaksi ? String(form.get('aksi') ?? '') : 'saring';
+  const aksi = String(form.get('aksi') ?? '');
 
   kunci = String(form.get('idempotency_key') ?? '');
   keranjang = bacaKeranjang(form);
@@ -243,9 +239,7 @@ const [produk, kategori, semuaBatch, pelanggan, pengaturanHarga] = await Promise
   api<Category[]>('/categories', { token }),
   // Satu permintaan untuk semua batch bersisa, bukan satu per produk (200 permintaan akan terasa sebelum barang pertama dipindai).
   api<ProductBatch[]>('/batches', { token }),
-  bolehTransaksi
-    ? semuaPelanggan()
-    : Promise.resolve([] as Customer[]),
+  semuaPelanggan(),
   api<PricingSettings>('/settings/pricing', { token }),
 ]);
 
@@ -459,7 +453,6 @@ function ringkasBatch(p: Product): string {
     method="POST"
     action="#struk"
     id="borang-kasir"
-    data-transaksi={bolehTransaksi ? 'ya' : 'tidak'}
     data-persen-kanal={JSON.stringify(PERSEN_KANAL)}
     class="flex flex-col gap-4 lg:h-[calc(100dvh-var(--tinggi-topbar)-3rem)] lg:flex-row lg:items-start"
   >
@@ -524,12 +517,6 @@ function ringkasBatch(p: Product): string {
 
       </div>
 
-      {!bolehTransaksi && (
-        <p class="isian-bantu mb-3">
-          Mode lihat saja. Ukuran, lokasi rak, dan sisa tiap batch tampil di setiap barang.
-        </p>
-      )}
-
       {adaYangTerpotong && (
         <p class="mb-3 text-xs text-[var(--color-teks-lembut)]">
           Menampilkan 200 produk pertama. Pakai pencarian kalau yang dicari belum muncul.
@@ -541,8 +528,8 @@ function ringkasBatch(p: Product): string {
           const jumlah = jumlahProduk.get(p.id) ?? 0;
           const batches = batchProduk.get(p.id) ?? [];
           const ringkas = ringkasBatch(p);
-          // Satu batch bersisa berarti tak ada yang perlu dipilih, jadi satu ketukan kartu langsung menambah 1 pack; pengepak tak berjualan dan tetap membuka dialog.
-          const satuBatch = bolehTransaksi && batches.filter((b) => b.remaining_qty > 0).length === 1;
+          // Satu batch bersisa berarti tak ada yang perlu dipilih, jadi satu ketukan kartu langsung menambah 1 pack.
+          const satuBatch = batches.filter((b) => b.remaining_qty > 0).length === 1;
           return (
             <div
               class={jumlah > 0 ? 'kartu-produk-terpilih' : 'kartu-produk'}
@@ -624,7 +611,7 @@ function ringkasBatch(p: Product): string {
                 </span>
               </div>
 
-              {/* Satu dialog per kartu: atas detail produk, bawah batch yang diambil; tanpa JS tampil inline di kartu, dan pengepak (tanpa hak jual) hanya melihat stok per batch. */}
+              {/* Satu dialog per kartu: atas detail produk, bawah batch yang diambil; tanpa JS tampil inline di kartu. */}
               <dialog class="panel-batch" data-panel-batch>
                 <p class="hanya-js mb-2 text-sm font-semibold">{p.name}</p>
 
@@ -659,20 +646,17 @@ function ringkasBatch(p: Product): string {
                 </dl>
 
                 <p class="mb-1 mt-3 border-t border-[var(--color-garis-lembut)] pt-2 text-xs font-medium">
-                  {bolehTransaksi ? 'Batch yang diambil' : 'Stok per batch'}
+                  Batch yang diambil
                 </p>
 
                 {batches.length === 0 && (
                   <p class="text-xs text-red-600">
-                    {bolehTransaksi
-                      ? 'Tidak ada batch bersisa. Barang ini tidak bisa dijual sampai kiriman barunya dicatat.'
-                      : 'Tidak ada batch bersisa.'}
+                    Tidak ada batch bersisa. Barang ini tidak bisa dijual sampai kiriman barunya dicatat.
                   </p>
                 )}
 
                 {/* Kasir menyebut batch sendiri (FEFO di gudang bercampur tak bisa dipercaya); `product_id`/`nama`/`harga` ikut di tiap baris batch agar deret sejajar tak bergeser. */}
-                {bolehTransaksi &&
-                  batches.map((b) => {
+                {batches.map((b) => {
                     const sisa = sisaBatch(b);
                     return (
                       <div class="baris-batch" data-baris-batch>
@@ -735,36 +719,13 @@ function ringkasBatch(p: Product): string {
                     );
                   })}
 
-                {!bolehTransaksi && batches.length > 0 && (
-                  <ul class="space-y-0.5 text-xs">
-                    {batches.map((b) => {
-                      const sisa = sisaBatch(b);
-                      return (
-                        <li class="flex flex-wrap justify-between gap-x-2">
-                          <span>
-                            {b.batch_number ?? 'Tanpa nomor'}
-                            {b.storage_location && (
-                              <span class="text-[var(--color-teks-lembut)]"> · {b.storage_location}</span>
-                            )}
-                          </span>
-                          <span class:list={['tabular-nums', sisa.mepet ? 'font-medium text-red-600' : '']}>
-                            {sisa.label}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-
                 {/* Hanya berarti saat panel jadi pop up, karena kartu beserta ringkasannya tertutup di belakang backdrop. */}
                 <div class="hanya-js mt-3 flex items-center gap-3">
-                  {bolehTransaksi && (
-                    <span class="text-sm text-[var(--color-teks-lembut)]">
-                      Total <span class="font-semibold tabular-nums" data-total-batch>0</span>
-                    </span>
-                  )}
+                  <span class="text-sm text-[var(--color-teks-lembut)]">
+                    Total <span class="font-semibold tabular-nums" data-total-batch>0</span>
+                  </span>
                   <button type="button" class="tombol-utama ml-auto" data-tutup-batch>
-                    {bolehTransaksi ? 'Selesai' : 'Tutup'}
+                    Selesai
                   </button>
                 </div>
               </dialog>
@@ -785,747 +746,743 @@ function ringkasBatch(p: Product): string {
 
     </section>
 
-    {bolehTransaksi && (
-      <aside class="panel-kasir tanpa-scrollbar" id="keranjang">
-        <div class="kartu-rapat">
-          <div class="kepala-panel">
-            <span>Keranjang</span>
-            <span class="tabular-nums" data-ringkas-item>
-              {barisTerpakai > 0
-                ? `${jenisProduk} produk · ${barisTerpakai} baris batch · ${totalItem} pack`
-                : 'Keranjang kosong'}
-            </span>
-          </div>
+    <aside class="panel-kasir tanpa-scrollbar" id="keranjang">
+      <div class="kartu-rapat">
+        <div class="kepala-panel">
+          <span>Keranjang</span>
+          <span class="tabular-nums" data-ringkas-item>
+            {barisTerpakai > 0
+              ? `${jenisProduk} produk · ${barisTerpakai} baris batch · ${totalItem} pack`
+              : 'Keranjang kosong'}
+          </span>
+        </div>
 
-          {/* Pelanggan baru dibuat lewat POST ke halaman ini (bukan form terpisah) agar keranjang di form yang sama tidak perlu disalin; tombolnya checkbox `peer` (tanpa JS), dengan JS dipindah skrip ke dalam pop up, dan nama tanpa `required` supaya tidak menahan "Selesaikan". */}
-          <div class="flex flex-wrap items-center gap-2 border-b border-[var(--color-garis-lembut)] px-4 py-3">
-            <label class="shrink-0 text-xs text-[var(--color-teks-lembut)]" for="customer_id">
-              Pelanggan
-            </label>
-            {/* `<select>` tetap field yang terkirim; dengan JS ia disembunyikan dan pop up di bawah hanya mengisi nilainya. */}
-            <select class="kolom tanpa-js min-w-0 flex-1" id="customer_id" name="customer_id" data-pilih-pelanggan>
-              <option value="" selected={!pelangganDipilih}>Tidak ada (Walk-in)</option>
-              {pelanggan.map((c) => (
-                <option
-                  value={c.id}
-                  selected={pelangganDipilih === c.id}
-                  data-nama={namaPelanggan(c)}
-                  data-telepon={c.phone ?? ''}
-                >
-                  {namaPelanggan(c)}
-                  {c.phone ? ` · ${c.phone}` : ''}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              class="kolom hanya-js flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
-              aria-haspopup="dialog"
-              data-buka-pelanggan
-            >
-              <span class="truncate" data-nama-pelanggan>
-                {pelangganTerpilih ? namaPelanggan(pelangganTerpilih) : 'Tidak ada (Walk-in)'}
-              </span>
-              <span class="shrink-0 text-xs text-[var(--color-teks-lembut)]" aria-hidden="true">▾</span>
-            </button>
-            {/* `autofocus` di dialog sendiri agar `showModal()` tidak memfokuskan kolom cari dan memunculkan keyboard HP; ditutup lewat Esc atau ketuk di luar kotak. */}
-            <dialog
-              class="panel-pelanggan outline-none"
-              aria-labelledby="judul-pelanggan"
-              tabindex="-1"
-              autofocus
-              data-panel-pelanggan
-            >
-              <h2 class="text-base font-semibold" id="judul-pelanggan">Pilih pelanggan</h2>
-              {/* Tanpa `name` agar kata pencarian tidak ikut terkirim bersama transaksi. */}
-              <input
-                class="kolom w-full"
-                type="search"
-                placeholder="Cari nama atau no. telepon"
-                aria-label="Cari pelanggan"
-                autocomplete="off"
-                data-cari-pelanggan
-              />
-              <div
-                class="pil-gulung flex shrink-0 gap-1.5 overflow-x-auto pb-1"
-                role="group"
-                aria-label="Saring huruf awal nama"
-                data-huruf-pelanggan
-              ></div>
-              <div class="tanpa-scrollbar min-h-0 flex-1 overflow-y-auto" data-daftar-pelanggan></div>
-              <p class="hidden py-4 text-center text-sm text-[var(--color-teks-lembut)]" data-kosong-pelanggan>
-                Tidak ada pelanggan yang cocok.
-              </p>
-              <div
-                class="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--color-garis-lembut)] pt-3"
-                data-tempat-pelanggan-baru
-              ></div>
-            </dialog>
-            <div class="contents" data-pelanggan-baru>
-              <input type="checkbox" id="buka-pelanggan-baru" class="peer sr-only" />
-              <label
-                for="buka-pelanggan-baru"
-                class="tombol-halus shrink-0 cursor-pointer peer-checked:border-oranye-600 peer-checked:bg-oranye-50 peer-checked:text-oranye-700 peer-focus-visible:ring-2 peer-focus-visible:ring-oranye-700"
+        {/* Pelanggan baru dibuat lewat POST ke halaman ini (bukan form terpisah) agar keranjang di form yang sama tidak perlu disalin; tombolnya checkbox `peer` (tanpa JS), dengan JS dipindah skrip ke dalam pop up, dan nama tanpa `required` supaya tidak menahan "Selesaikan". */}
+        <div class="flex flex-wrap items-center gap-2 border-b border-[var(--color-garis-lembut)] px-4 py-3">
+          <label class="shrink-0 text-xs text-[var(--color-teks-lembut)]" for="customer_id">
+            Pelanggan
+          </label>
+          {/* `<select>` tetap field yang terkirim; dengan JS ia disembunyikan dan pop up di bawah hanya mengisi nilainya. */}
+          <select class="kolom tanpa-js min-w-0 flex-1" id="customer_id" name="customer_id" data-pilih-pelanggan>
+            <option value="" selected={!pelangganDipilih}>Tidak ada (Walk-in)</option>
+            {pelanggan.map((c) => (
+              <option
+                value={c.id}
+                selected={pelangganDipilih === c.id}
+                data-nama={namaPelanggan(c)}
+                data-telepon={c.phone ?? ''}
               >
-                ＋ Baru
-                <span class="sr-only">pelanggan</span>
-              </label>
-              <div class="hidden w-full flex-col gap-2 rounded-ceruk border border-oranye-200 bg-oranye-50 p-2.5 peer-checked:flex">
-                <input
-                  class="kolom"
-                  name="pelanggan_nama"
-                  aria-label="Nama pelanggan baru"
-                  placeholder="Nama pelanggan"
-                />
-                <input
-                  class="kolom"
-                  name="pelanggan_telepon"
-                  type="tel"
-                  aria-label="Nomor telepon pelanggan baru"
-                  placeholder="No. telepon (opsional)"
-                />
-                <p class="text-xs text-[var(--color-teks-lembut)]">
-                  Nomor yang sudah pernah dicatat memakai pelanggan lama, bukan dibuat ganda.
-                </p>
-                <button class="tombol-halus" type="submit" name="aksi" value="pelanggan-baru" data-simpan-pelanggan>
-                  Simpan pelanggan
-                </button>
-              </div>
+                {namaPelanggan(c)}
+                {c.phone ? ` · ${c.phone}` : ''}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            class="kolom hanya-js flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+            aria-haspopup="dialog"
+            data-buka-pelanggan
+          >
+            <span class="truncate" data-nama-pelanggan>
+              {pelangganTerpilih ? namaPelanggan(pelangganTerpilih) : 'Tidak ada (Walk-in)'}
+            </span>
+            <span class="shrink-0 text-xs text-[var(--color-teks-lembut)]" aria-hidden="true">▾</span>
+          </button>
+          {/* `autofocus` di dialog sendiri agar `showModal()` tidak memfokuskan kolom cari dan memunculkan keyboard HP; ditutup lewat Esc atau ketuk di luar kotak. */}
+          <dialog
+            class="panel-pelanggan outline-none"
+            aria-labelledby="judul-pelanggan"
+            tabindex="-1"
+            autofocus
+            data-panel-pelanggan
+          >
+            <h2 class="text-base font-semibold" id="judul-pelanggan">Pilih pelanggan</h2>
+            {/* Tanpa `name` agar kata pencarian tidak ikut terkirim bersama transaksi. */}
+            <input
+              class="kolom w-full"
+              type="search"
+              placeholder="Cari nama atau no. telepon"
+              aria-label="Cari pelanggan"
+              autocomplete="off"
+              data-cari-pelanggan
+            />
+            <div
+              class="pil-gulung flex shrink-0 gap-1.5 overflow-x-auto pb-1"
+              role="group"
+              aria-label="Saring huruf awal nama"
+              data-huruf-pelanggan
+            ></div>
+            <div class="tanpa-scrollbar min-h-0 flex-1 overflow-y-auto" data-daftar-pelanggan></div>
+            <p class="hidden py-4 text-center text-sm text-[var(--color-teks-lembut)]" data-kosong-pelanggan>
+              Tidak ada pelanggan yang cocok.
+            </p>
+            <div
+              class="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--color-garis-lembut)] pt-3"
+              data-tempat-pelanggan-baru
+            ></div>
+          </dialog>
+          <div class="contents" data-pelanggan-baru>
+            <input type="checkbox" id="buka-pelanggan-baru" class="peer sr-only" />
+            <label
+              for="buka-pelanggan-baru"
+              class="tombol-halus shrink-0 cursor-pointer peer-checked:border-oranye-600 peer-checked:bg-oranye-50 peer-checked:text-oranye-700 peer-focus-visible:ring-2 peer-focus-visible:ring-oranye-700"
+            >
+              ＋ Baru
+              <span class="sr-only">pelanggan</span>
+            </label>
+            <div class="hidden w-full flex-col gap-2 rounded-ceruk border border-oranye-200 bg-oranye-50 p-2.5 peer-checked:flex">
+              <input
+                class="kolom"
+                name="pelanggan_nama"
+                aria-label="Nama pelanggan baru"
+                placeholder="Nama pelanggan"
+              />
+              <input
+                class="kolom"
+                name="pelanggan_telepon"
+                type="tel"
+                aria-label="Nomor telepon pelanggan baru"
+                placeholder="No. telepon (opsional)"
+              />
+              <p class="text-xs text-[var(--color-teks-lembut)]">
+                Nomor yang sudah pernah dicatat memakai pelanggan lama, bukan dibuat ganda.
+              </p>
+              <button class="tombol-halus" type="submit" name="aksi" value="pelanggan-baru" data-simpan-pelanggan>
+                Simpan pelanggan
+              </button>
             </div>
           </div>
+        </div>
 
-          
+        
 
-          <div>
-            {barisPanel.map((r) => (
-              <div
-                class="baris-keranjang"
-                data-baris-keranjang
-                data-kolom={`qty-${r.kunci.replace(':', '-')}`}
-                data-pid={r.product_id}
-                data-harga={r.harga}
-                data-harga-toko={r.hargaKanal?.toko}
-                data-harga-shopee={r.hargaKanal?.shopee}
-                data-harga-tiktok={r.hargaKanal?.tiktok}
-                hidden={r.qty === 0}
-              >
-                <span class="col-span-2 text-sm font-medium">{r.nama}</span>
-                <span class="col-span-2 text-xs font-medium text-oranye-700">{r.batchLabel}</span>
-                <span class="self-center text-xs tabular-nums text-[var(--color-teks-lembut)]">
-                  <span data-qty-teks>{r.qty}</span> × <span data-harga-satuan>{rupiah(r.harga)}</span>
-                  {' '}<span class="font-semibold text-oranye-700" data-tanda-grosir hidden={!r.grosir}>grosir</span>
-                </span>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                  {/* Baris yang tersaring keluar membawa isian keranjangnya sendiri, kalau tidak barang terpilih hilang diam-diam saat saringan dikirim ke server. */}
-                  {r.luar && (
-                    <Fragment>
-                      <input type="hidden" name="product_id" value={r.product_id} />
-                      <input type="hidden" name="nama" value={r.nama} />
-                      <input type="hidden" name="harga" value={r.harga} />
-                      <input type="hidden" name="batch_id" value={r.kunci.split(':')[1]} />
-                    </Fragment>
-                  )}
+        <div>
+          {barisPanel.map((r) => (
+            <div
+              class="baris-keranjang"
+              data-baris-keranjang
+              data-kolom={`qty-${r.kunci.replace(':', '-')}`}
+              data-pid={r.product_id}
+              data-harga={r.harga}
+              data-harga-toko={r.hargaKanal?.toko}
+              data-harga-shopee={r.hargaKanal?.shopee}
+              data-harga-tiktok={r.hargaKanal?.tiktok}
+              hidden={r.qty === 0}
+            >
+              <span class="col-span-2 text-sm font-medium">{r.nama}</span>
+              <span class="col-span-2 text-xs font-medium text-oranye-700">{r.batchLabel}</span>
+              <span class="self-center text-xs tabular-nums text-[var(--color-teks-lembut)]">
+                <span data-qty-teks>{r.qty}</span> × <span data-harga-satuan>{rupiah(r.harga)}</span>
+                {' '}<span class="font-semibold text-oranye-700" data-tanda-grosir hidden={!r.grosir}>grosir</span>
+              </span>
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                {/* Baris yang tersaring keluar membawa isian keranjangnya sendiri, kalau tidak barang terpilih hilang diam-diam saat saringan dikirim ke server. */}
+                {r.luar && (
+                  <Fragment>
+                    <input type="hidden" name="product_id" value={r.product_id} />
+                    <input type="hidden" name="nama" value={r.nama} />
+                    <input type="hidden" name="harga" value={r.harga} />
+                    <input type="hidden" name="batch_id" value={r.kunci.split(':')[1]} />
+                  </Fragment>
+                )}
 
-                  <button
-                    type="button"
-                    class="tombol-bulat hanya-js"
-                    data-kurang-keranjang
-                    aria-label={`Kurangi ${r.nama}`}
-                  >
-                    −
-                  </button>
+                <button
+                  type="button"
+                  class="tombol-bulat hanya-js"
+                  data-kurang-keranjang
+                  aria-label={`Kurangi ${r.nama}`}
+                >
+                  −
+                </button>
 
-                  {r.luar ? (
-                    <input
-                      class="kolom w-16 shrink-0 text-center tabular-nums"
-                      id={`qty-${r.kunci.replace(':', '-')}`}
-                      type="number"
-                      inputmode="numeric"
-                      name="qty"
-                      min="0"
-                      max={r.sisa}
-                      value={r.qty}
-                      aria-label={`Jumlah ${r.nama}`}
-                      data-qty-luar
-                      data-sisa={r.sisa}
-                    />
-                  ) : (
-                    <span class="min-w-6 text-center text-base font-bold tabular-nums" data-qty-teks>
-                      {r.qty}
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    class="tombol-bulat hanya-js"
-                    data-tambah-keranjang
-                    aria-label={`Tambah ${r.nama}`}
-                  >
-                    +
-                  </button>
-
-                  <span class="min-w-20 text-right text-sm font-bold tabular-nums" data-subtotal-baris>
-                    {rupiah(r.harga * r.qty)}
+                {r.luar ? (
+                  <input
+                    class="kolom w-16 shrink-0 text-center tabular-nums"
+                    id={`qty-${r.kunci.replace(':', '-')}`}
+                    type="number"
+                    inputmode="numeric"
+                    name="qty"
+                    min="0"
+                    max={r.sisa}
+                    value={r.qty}
+                    aria-label={`Jumlah ${r.nama}`}
+                    data-qty-luar
+                    data-sisa={r.sisa}
+                  />
+                ) : (
+                  <span class="min-w-6 text-center text-base font-bold tabular-nums" data-qty-teks>
+                    {r.qty}
                   </span>
-                </div>
+                )}
+
+                <button
+                  type="button"
+                  class="tombol-bulat hanya-js"
+                  data-tambah-keranjang
+                  aria-label={`Tambah ${r.nama}`}
+                >
+                  +
+                </button>
+
+                <span class="min-w-20 text-right text-sm font-bold tabular-nums" data-subtotal-baris>
+                  {rupiah(r.harga * r.qty)}
+                </span>
               </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="kartu flex flex-col gap-4 p-4">
+        {/* Kanal ditaruh paling atas di panel pembayaran karena menentukan semua harga di bawahnya. */}
+        <div>
+          <p class="label">Kanal penjualan</p>
+          <div class="flex flex-wrap gap-2">
+            {KANAL.map((k) => (
+              <label class="pil-diam cursor-pointer has-[:checked]:border-tinta has-[:checked]:bg-tinta has-[:checked]:text-teks">
+                <input
+                  class="sr-only"
+                  type="radio"
+                  name="sales_channel"
+                  value={k.nilai}
+                  checked={kanalIsi === k.nilai}
+                  data-kanal
+                />
+                {k.label}
+              </label>
             ))}
           </div>
         </div>
 
-        <div class="kartu flex flex-col gap-4 p-4">
-          {/* Kanal ditaruh paling atas di panel pembayaran karena menentukan semua harga di bawahnya. */}
-          <div>
-            <p class="label">Kanal penjualan</p>
-            <div class="flex flex-wrap gap-2">
-              {KANAL.map((k) => (
-                <label class="pil-diam cursor-pointer has-[:checked]:border-tinta has-[:checked]:bg-tinta has-[:checked]:text-teks">
-                  <input
-                    class="sr-only"
-                    type="radio"
-                    name="sales_channel"
-                    value={k.nilai}
-                    checked={kanalIsi === k.nilai}
-                    data-kanal
-                  />
-                  {k.label}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p class="label">Metode pembayaran</p>
-            <div
-              class:list={['flex flex-wrap gap-2', adalahMarketplace(kanalIsi) ? 'hidden' : '']}
-              data-blok-metode-pilihan
-            >
-              {METODE.map((m) => (
-                <label class="pil-diam cursor-pointer has-[:checked]:border-tinta has-[:checked]:bg-tinta has-[:checked]:text-teks">
-                  <input
-                    class="sr-only"
-                    type="radio"
-                    name="payment_method"
-                    value={m.nilai}
-                    checked={metode === m.nilai}
-                    data-metode
-                  />
-                  {m.label}
-                </label>
-              ))}
-            </div>
-            {/* Metode marketplace bukan pilihan: radio tetap di DOM (disembunyikan) dan skrip memaksa "E-wallet"; jangan tambah `inline-block` di `pil-aktif` karena menimpa `hidden`. */}
-            <p
-              class:list={['pil-aktif', kanalIsi === 'shopee' ? '' : 'hidden']}
-              data-blok-metode-shopee
-            >
-              ShopeePay
-            </p>
-            <p
-              class:list={['pil-aktif', kanalIsi === 'tiktok' ? '' : 'hidden']}
-              data-blok-metode-tiktok
-            >
-              E-wallet
-            </p>
-          </div>
-
-          <div class:list={[adalahMarketplace(kanalIsi) ? '' : 'hidden']} data-blok-nomor-pesanan>
-            <label class="label" for="marketplace_order_no">Nomor pesanan marketplace</label>
-            <input
-              class="kolom"
-              id="marketplace_order_no"
-              name="marketplace_order_no"
-              type="text"
-              maxlength="100"
-              autocomplete="off"
-              value={nomorPesananIsi}
-              placeholder="Mis. 2501234ABCD"
-            />
-          </div>
-
-          {/* Ongkir jarang dipakai di penjualan toko, jadi dilipat; tetap di DOM (ikut terkirim) dan terbuka sendiri bila sudah terisi. */}
-          <details
-            class:list={[adalahMarketplace(kanalIsi) ? 'hidden' : '']}
-            open={Boolean(ongkirIsi || gratisOngkirIsi)}
-            data-blok-ongkir
+        <div>
+          <p class="label">Metode pembayaran</p>
+          <div
+            class:list={['flex flex-wrap gap-2', adalahMarketplace(kanalIsi) ? 'hidden' : '']}
+            data-blok-metode-pilihan
           >
-            <summary class="flex min-h-11 cursor-pointer list-none items-center text-xs font-semibold text-oranye-700">
-              ＋ Ongkos kirim
-            </summary>
-            {/* Tidak berlaku untuk marketplace; seluruh lipatannya disembunyikan, bukan dihapus dari DOM, supaya skrip tetap bisa membaca atau mengosongkan nilainya. */}
-            <div class="grid gap-3 pb-1">
-              <div>
-                <label class="label" for="shipping_cost">Ongkos kirim (Rp)</label>
+            {METODE.map((m) => (
+              <label class="pil-diam cursor-pointer has-[:checked]:border-tinta has-[:checked]:bg-tinta has-[:checked]:text-teks">
                 <input
-                  class="kolom tabular-nums"
-                  id="shipping_cost"
-                  name="shipping_cost"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={ongkirIsi}
-                  placeholder="0"
-                  data-ongkir
+                  class="sr-only"
+                  type="radio"
+                  name="payment_method"
+                  value={m.nilai}
+                  checked={metode === m.nilai}
+                  data-metode
                 />
-              </div>
-
-              <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="shipping_borne_by_store"
-                  value="1"
-                  checked={gratisOngkirIsi}
-                  class="h-4 w-4 accent-oranye-600"
-                  data-gratis-ongkir
-                />
-                Diskon ongkir
+                {m.label}
               </label>
-      
-            </div>
-          </details>
+            ))}
+          </div>
+          {/* Metode marketplace bukan pilihan: radio tetap di DOM (disembunyikan) dan skrip memaksa "E-wallet"; jangan tambah `inline-block` di `pil-aktif` karena menimpa `hidden`. */}
+          <p
+            class:list={['pil-aktif', kanalIsi === 'shopee' ? '' : 'hidden']}
+            data-blok-metode-shopee
+          >
+            ShopeePay
+          </p>
+          <p
+            class:list={['pil-aktif', kanalIsi === 'tiktok' ? '' : 'hidden']}
+            data-blok-metode-tiktok
+          >
+            E-wallet
+          </p>
+        </div>
 
-          {/* Marketplace tidak butuh ini karena uangnya sudah diterima penuh lewat e-wallet, jadi disembunyikan seluruhnya. */}
-          <div>
-            <div class:list={[adalahMarketplace(kanalIsi) ? 'hidden' : '']} data-blok-dibayar>
-              <label class="label" for="amount_paid">Uang diterima (tunai)</label>
+        <div class:list={[adalahMarketplace(kanalIsi) ? '' : 'hidden']} data-blok-nomor-pesanan>
+          <label class="label" for="marketplace_order_no">Nomor pesanan marketplace</label>
+          <input
+            class="kolom"
+            id="marketplace_order_no"
+            name="marketplace_order_no"
+            type="text"
+            maxlength="100"
+            autocomplete="off"
+            value={nomorPesananIsi}
+            placeholder="Mis. 2501234ABCD"
+          />
+        </div>
+
+        {/* Ongkir jarang dipakai di penjualan toko, jadi dilipat; tetap di DOM (ikut terkirim) dan terbuka sendiri bila sudah terisi. */}
+        <details
+          class:list={[adalahMarketplace(kanalIsi) ? 'hidden' : '']}
+          open={Boolean(ongkirIsi || gratisOngkirIsi)}
+          data-blok-ongkir
+        >
+          <summary class="flex min-h-11 cursor-pointer list-none items-center text-xs font-semibold text-oranye-700">
+            ＋ Ongkos kirim
+          </summary>
+          {/* Tidak berlaku untuk marketplace; seluruh lipatannya disembunyikan, bukan dihapus dari DOM, supaya skrip tetap bisa membaca atau mengosongkan nilainya. */}
+          <div class="grid gap-3 pb-1">
+            <div>
+              <label class="label" for="shipping_cost">Ongkos kirim (Rp)</label>
               <input
                 class="kolom tabular-nums"
-                id="amount_paid"
-                name="amount_paid"
+                id="shipping_cost"
+                name="shipping_cost"
                 type="number"
                 min="0"
                 step="1"
-                value={dibayarIsi}
+                value={ongkirIsi}
                 placeholder="0"
-                disabled={!tunai}
-                data-dibayar
+                data-ongkir
               />
             </div>
+
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="shipping_borne_by_store"
+                value="1"
+                checked={gratisOngkirIsi}
+                class="h-4 w-4 accent-oranye-600"
+                data-gratis-ongkir
+              />
+              Diskon ongkir
+            </label>
+    
           </div>
+        </details>
 
-          {/* Nominal cepat hanya berguna dengan JS dan memakai total berjalan (ongkir bisa berubah setelah muat); disembunyikan juga untuk marketplace. */}
-          <div
-            class:list={['hanya-js flex flex-wrap gap-2', adalahMarketplace(kanalIsi) ? 'hidden' : '']}
-            data-cepat
-          >
-            <button type="button" class="pil-diam" data-uang-pas>Uang pas</button>
-            {NOMINAL.map((n) => (
-              <button type="button" class="pil-diam tabular-nums" data-nominal={n}>
-                {new Intl.NumberFormat('id-ID').format(n)}
-              </button>
-            ))}
-          </div>
-
-          <div class="flex flex-col gap-2 text-sm">
-            <div class="flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]">
-              <span>Subtotal barang</span>
-              <span class="tabular-nums text-[var(--color-teks)]" data-subtotal>
-                {rupiah(totalBelanja)}
-              </span>
-            </div>
-            {/* Selalu dirender dan disembunyikan saat nol, supaya baris baru tidak menggeser angka Total saat kasir membacanya. */}
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                diskonOngkirAngka > 0 ? '' : 'hidden',
-              ]}
-              data-baris-diskon
-            >
-              <span>Diskon ongkir</span>
-              <span class="tabular-nums text-oranye-700" data-diskon-tampil>
-                -{rupiah(diskonOngkirAngka)}
-              </span>
-            </div>
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                adalahMarketplace(kanalIsi) ? 'hidden' : '',
-              ]}
-              data-baris-ongkir
-            >
-              <span>Ongkos kirim</span>
-              <span class="tabular-nums text-[var(--color-teks)]" data-ongkir-tampil>
-                {rupiah(ongkirAngka)}
-              </span>
-            </div>
-            {/* Potongan platform mengurangi Total untuk marketplace karena kasir mencatat pesanan yang uangnya sudah diterima, jadi yang relevan adalah yang cair ke toko; nama baris mengikuti rincian penyelesaian Shopee dan Tokopedia. */}
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                adalahMarketplace(kanalIsi) ? '' : 'hidden',
-              ]}
-              data-baris-biaya-komisi
-            >
-              <span>Biaya Komisi (<span data-biaya-komisi-persen>{persenIni.komisi}</span>%)</span>
-              <span class="tabular-nums text-oranye-700" data-biaya-komisi-tampil>
-                {minusRupiah(biayaKomisiAngka)}
-              </span>
-            </div>
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                kanalIsi === 'shopee' ? '' : 'hidden',
-              ]}
-              data-baris-biaya-layanan
-            >
-              <span>Biaya Layanan (<span data-biaya-layanan-persen>{persenIni.layanan}</span>%)</span>
-              <span class="tabular-nums text-oranye-700" data-biaya-layanan-tampil>
-                {minusRupiah(biayaLayananAngka)}
-              </span>
-            </div>
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                kanalIsi === 'tiktok' ? '' : 'hidden',
-              ]}
-              data-baris-biaya-dinamis
-            >
-              <span>Komisi Dinamis (<span data-biaya-dinamis-persen>{persenIni.dinamis}</span>%)</span>
-              <span class="tabular-nums text-oranye-700" data-biaya-dinamis-tampil>
-                {minusRupiah(biayaDinamisAngka)}
-              </span>
-            </div>
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                kanalIsi === 'tiktok' ? '' : 'hidden',
-              ]}
-              data-baris-biaya-logistik
-            >
-              <span>Biaya Layanan Logistik</span>
-              <span class="tabular-nums text-oranye-700" data-biaya-logistik-tampil>
-                {minusRupiah(biayaLogistikAngka)}
-              </span>
-            </div>
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                adalahMarketplace(kanalIsi) ? '' : 'hidden',
-              ]}
-              data-baris-biaya-pph
-            >
-              <span>PPh UMKM (0,5%)</span>
-              <span class="tabular-nums text-oranye-700" data-biaya-pph-tampil>
-                {minusRupiah(biayaWithholdingTaxAngka)}
-              </span>
-            </div>
-            <div
-              class:list={[
-                'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
-                adalahMarketplace(kanalIsi) ? '' : 'hidden',
-              ]}
-              data-baris-biaya-proses
-            >
-              <span>Biaya proses pemesanan</span>
-              <span class="tabular-nums text-oranye-700" data-biaya-proses-tampil>
-                {minusRupiah(biayaOrderProcessingAngka)}
-              </span>
-            </div>
-
-            <div class="kotak-total">
-              <p class="font-medium text-oranye-700" data-label-total>
-                {adalahMarketplace(kanalIsi) ? 'Estimasi Total Penghasilan' : 'Total'}
-              </p>
-              <p class="kotak-total-angka" data-total>{rupiah(totalTagihan)}</p>
-            </div>
-
-            {/* Kekurangan dan kembalian memakai satu kotak karena menjawab satu pertanyaan, dan dua kotak bergantian membuat tinggi melompat saat dibaca. */}
-            <div
-              class:list={[kurangBayar ? 'kotak-kurang' : 'kotak-kembalian', adaDibayar ? '' : 'hidden']}
-              data-kotak-kembalian
-            >
-              <p class="text-sm font-medium" data-label-kembalian>
-                {kurangBayar ? 'Uang yang diterima masih kurang' : 'Kembalian'}
-              </p>
-              <p class="kotak-kembalian-angka" data-kembalian>
-                {adaDibayar ? rupiah(Math.abs(dibayarAngka - totalTagihan)) : '—'}
-              </p>
-            </div>
-          </div>
-
-          <div class="bilah-bayar">
-          <button class="tombol-utama w-full py-4 text-base" type="submit" name="aksi" value="bayar" data-bayar>
-            {barisTerpakai > 0 ? `Selesaikan · ${rupiah(totalTagihan)}` : 'Keranjang masih kosong'}
-          </button>
-
-          <div class="flex items-center gap-3">
-            <button
-              class="inline-flex min-h-11 flex-1 items-center justify-center text-xs font-semibold text-[var(--color-teks-lembut)] hover:text-oranye-700"
-              type="submit"
-              name="aksi"
-              value="kosongkan"
-            >
-              Kosongkan keranjang
-            </button>
-            {/* Tanpa JS angka panel baru benar setelah satu perjalanan ke server; tombol ini perjalanannya. */}
-            <button class="tombol-halus tanpa-js ml-auto" type="submit" name="aksi" value="hitung">
-              Perbarui keranjang
-            </button>
-          </div>
+        {/* Marketplace tidak butuh ini karena uangnya sudah diterima penuh lewat e-wallet, jadi disembunyikan seluruhnya. */}
+        <div>
+          <div class:list={[adalahMarketplace(kanalIsi) ? 'hidden' : '']} data-blok-dibayar>
+            <label class="label" for="amount_paid">Uang diterima (tunai)</label>
+            <input
+              class="kolom tabular-nums"
+              id="amount_paid"
+              name="amount_paid"
+              type="number"
+              min="0"
+              step="1"
+              value={dibayarIsi}
+              placeholder="0"
+              disabled={!tunai}
+              data-dibayar
+            />
           </div>
         </div>
 
-        {struk && (
-          <Fragment>
-          <div id="struk" class="scroll-mt-[calc(var(--tinggi-topbar)+1rem)] rounded-ceruk border border-green-200 bg-green-50 p-4" role="status">
-            <div class="flex items-center justify-between gap-2">
-              <span class="lencana-selesai">Penjualan berhasil</span>
-              <span class="font-mono text-xs text-green-800">#{struk.id.slice(0, 8)}</span>
-            </div>
+        {/* Nominal cepat hanya berguna dengan JS dan memakai total berjalan (ongkir bisa berubah setelah muat); disembunyikan juga untuk marketplace. */}
+        <div
+          class:list={['hanya-js flex flex-wrap gap-2', adalahMarketplace(kanalIsi) ? 'hidden' : '']}
+          data-cepat
+        >
+          <button type="button" class="pil-diam" data-uang-pas>Uang pas</button>
+          {NOMINAL.map((n) => (
+            <button type="button" class="pil-diam tabular-nums" data-nominal={n}>
+              {new Intl.NumberFormat('id-ID').format(n)}
+            </button>
+          ))}
+        </div>
 
-            {/* Kanal disebut di struk supaya harga yang tercetak jelas memakai daftar harga yang mana. */}
-            <p class="mt-1 text-xs text-green-800">
-              Kanal {KANAL.find((k) => k.nilai === struk.sales_channel)?.label ?? struk.sales_channel}
+        <div class="flex flex-col gap-2 text-sm">
+          <div class="flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]">
+            <span>Subtotal barang</span>
+            <span class="tabular-nums text-[var(--color-teks)]" data-subtotal>
+              {rupiah(totalBelanja)}
+            </span>
+          </div>
+          {/* Selalu dirender dan disembunyikan saat nol, supaya baris baru tidak menggeser angka Total saat kasir membacanya. */}
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              diskonOngkirAngka > 0 ? '' : 'hidden',
+            ]}
+            data-baris-diskon
+          >
+            <span>Diskon ongkir</span>
+            <span class="tabular-nums text-oranye-700" data-diskon-tampil>
+              -{rupiah(diskonOngkirAngka)}
+            </span>
+          </div>
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              adalahMarketplace(kanalIsi) ? 'hidden' : '',
+            ]}
+            data-baris-ongkir
+          >
+            <span>Ongkos kirim</span>
+            <span class="tabular-nums text-[var(--color-teks)]" data-ongkir-tampil>
+              {rupiah(ongkirAngka)}
+            </span>
+          </div>
+          {/* Potongan platform mengurangi Total untuk marketplace karena kasir mencatat pesanan yang uangnya sudah diterima, jadi yang relevan adalah yang cair ke toko; nama baris mengikuti rincian penyelesaian Shopee dan Tokopedia. */}
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              adalahMarketplace(kanalIsi) ? '' : 'hidden',
+            ]}
+            data-baris-biaya-komisi
+          >
+            <span>Biaya Komisi (<span data-biaya-komisi-persen>{persenIni.komisi}</span>%)</span>
+            <span class="tabular-nums text-oranye-700" data-biaya-komisi-tampil>
+              {minusRupiah(biayaKomisiAngka)}
+            </span>
+          </div>
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              kanalIsi === 'shopee' ? '' : 'hidden',
+            ]}
+            data-baris-biaya-layanan
+          >
+            <span>Biaya Layanan (<span data-biaya-layanan-persen>{persenIni.layanan}</span>%)</span>
+            <span class="tabular-nums text-oranye-700" data-biaya-layanan-tampil>
+              {minusRupiah(biayaLayananAngka)}
+            </span>
+          </div>
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              kanalIsi === 'tiktok' ? '' : 'hidden',
+            ]}
+            data-baris-biaya-dinamis
+          >
+            <span>Komisi Dinamis (<span data-biaya-dinamis-persen>{persenIni.dinamis}</span>%)</span>
+            <span class="tabular-nums text-oranye-700" data-biaya-dinamis-tampil>
+              {minusRupiah(biayaDinamisAngka)}
+            </span>
+          </div>
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              kanalIsi === 'tiktok' ? '' : 'hidden',
+            ]}
+            data-baris-biaya-logistik
+          >
+            <span>Biaya Layanan Logistik</span>
+            <span class="tabular-nums text-oranye-700" data-biaya-logistik-tampil>
+              {minusRupiah(biayaLogistikAngka)}
+            </span>
+          </div>
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              adalahMarketplace(kanalIsi) ? '' : 'hidden',
+            ]}
+            data-baris-biaya-pph
+          >
+            <span>PPh UMKM (0,5%)</span>
+            <span class="tabular-nums text-oranye-700" data-biaya-pph-tampil>
+              {minusRupiah(biayaWithholdingTaxAngka)}
+            </span>
+          </div>
+          <div
+            class:list={[
+              'flex items-baseline justify-between gap-3 text-[var(--color-teks-lembut)]',
+              adalahMarketplace(kanalIsi) ? '' : 'hidden',
+            ]}
+            data-baris-biaya-proses
+          >
+            <span>Biaya proses pemesanan</span>
+            <span class="tabular-nums text-oranye-700" data-biaya-proses-tampil>
+              {minusRupiah(biayaOrderProcessingAngka)}
+            </span>
+          </div>
+
+          <div class="kotak-total">
+            <p class="font-medium text-oranye-700" data-label-total>
+              {adalahMarketplace(kanalIsi) ? 'Estimasi Total Penghasilan' : 'Total'}
             </p>
+            <p class="kotak-total-angka" data-total>{rupiah(totalTagihan)}</p>
+          </div>
 
-            {struk.change_amount !== null && (
-              <div class="mt-3 flex items-baseline justify-between gap-3 text-green-900">
-                <span class="text-sm font-medium">Kembalian</span>
-                <span class="text-2xl font-bold tabular-nums">{rupiah(struk.change_amount)}</span>
-              </div>
-            )}
+          {/* Kekurangan dan kembalian memakai satu kotak karena menjawab satu pertanyaan, dan dua kotak bergantian membuat tinggi melompat saat dibaca. */}
+          <div
+            class:list={[kurangBayar ? 'kotak-kurang' : 'kotak-kembalian', adaDibayar ? '' : 'hidden']}
+            data-kotak-kembalian
+          >
+            <p class="text-sm font-medium" data-label-kembalian>
+              {kurangBayar ? 'Uang yang diterima masih kurang' : 'Kembalian'}
+            </p>
+            <p class="kotak-kembalian-angka" data-kembalian>
+              {adaDibayar ? rupiah(Math.abs(dibayarAngka - totalTagihan)) : '—'}
+            </p>
+          </div>
+        </div>
 
-            <table class="mt-3 w-full border-t border-green-200 pt-2 text-sm text-green-900">
-              <tbody>
-                {struk.items.map((it) => (
+        <div class="bilah-bayar">
+        <button class="tombol-utama w-full py-4 text-base" type="submit" name="aksi" value="bayar" data-bayar>
+          {barisTerpakai > 0 ? `Selesaikan · ${rupiah(totalTagihan)}` : 'Keranjang masih kosong'}
+        </button>
+
+        <div class="flex items-center gap-3">
+          <button
+            class="inline-flex min-h-11 flex-1 items-center justify-center text-xs font-semibold text-[var(--color-teks-lembut)] hover:text-oranye-700"
+            type="submit"
+            name="aksi"
+            value="kosongkan"
+          >
+            Kosongkan keranjang
+          </button>
+          {/* Tanpa JS angka panel baru benar setelah satu perjalanan ke server; tombol ini perjalanannya. */}
+          <button class="tombol-halus tanpa-js ml-auto" type="submit" name="aksi" value="hitung">
+            Perbarui keranjang
+          </button>
+        </div>
+        </div>
+      </div>
+
+      {struk && (
+        <Fragment>
+        <div id="struk" class="scroll-mt-[calc(var(--tinggi-topbar)+1rem)] rounded-ceruk border border-green-200 bg-green-50 p-4" role="status">
+          <div class="flex items-center justify-between gap-2">
+            <span class="lencana-selesai">Penjualan berhasil</span>
+            <span class="font-mono text-xs text-green-800">#{struk.id.slice(0, 8)}</span>
+          </div>
+
+          {/* Kanal disebut di struk supaya harga yang tercetak jelas memakai daftar harga yang mana. */}
+          <p class="mt-1 text-xs text-green-800">
+            Kanal {KANAL.find((k) => k.nilai === struk.sales_channel)?.label ?? struk.sales_channel}
+          </p>
+
+          {struk.change_amount !== null && (
+            <div class="mt-3 flex items-baseline justify-between gap-3 text-green-900">
+              <span class="text-sm font-medium">Kembalian</span>
+              <span class="text-2xl font-bold tabular-nums">{rupiah(struk.change_amount)}</span>
+            </div>
+          )}
+
+          <table class="mt-3 w-full border-t border-green-200 pt-2 text-sm text-green-900">
+            <tbody>
+              {struk.items.map((it) => (
+                <tr>
+                  <td class="py-0.5">
+                    {it.product_name_snapshot}
+                    <span class="opacity-70"> × {it.qty}</span>
+                  </td>
+                  <td class="py-0.5 text-right tabular-nums">{rupiah(it.subtotal)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td class="py-0.5">Subtotal barang</td>
+                <td class="py-0.5 text-right tabular-nums">{rupiah(struk.subtotal)}</td>
+              </tr>
+              {struk.shipping_cost > 0 && (
+                <tr>
+                  <td class="py-0.5">Ongkos kirim</td>
+                  <td class="py-0.5 text-right tabular-nums">{rupiah(struk.shipping_cost)}</td>
+                </tr>
+              )}
+              {struk.shipping_borne_by_store && (
+                <tr>
+                  <td class="py-0.5">Diskon ongkir</td>
+                  <td class="py-0.5 text-right tabular-nums">
+                    -{rupiah(struk.shipping_cost)}
+                  </td>
+                </tr>
+              )}
+              {/* Untuk marketplace potongan platform sudah mengurangi Total; ditulis sebagai baris struk biasa supaya penjumlahannya terlihat seperti Diskon dan Ongkos kirim. */}
+              {struk.sales_channel !== 'toko' && (
+                <Fragment>
                   <tr>
                     <td class="py-0.5">
-                      {it.product_name_snapshot}
-                      <span class="opacity-70"> × {it.qty}</span>
+                      Biaya Komisi ({persenTampil(struk.platform_commission_fee_percent)}%)
                     </td>
-                    <td class="py-0.5 text-right tabular-nums">{rupiah(it.subtotal)}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <td class="py-0.5">Subtotal barang</td>
-                  <td class="py-0.5 text-right tabular-nums">{rupiah(struk.subtotal)}</td>
-                </tr>
-                {struk.shipping_cost > 0 && (
-                  <tr>
-                    <td class="py-0.5">Ongkos kirim</td>
-                    <td class="py-0.5 text-right tabular-nums">{rupiah(struk.shipping_cost)}</td>
-                  </tr>
-                )}
-                {struk.shipping_borne_by_store && (
-                  <tr>
-                    <td class="py-0.5">Diskon ongkir</td>
                     <td class="py-0.5 text-right tabular-nums">
-                      -{rupiah(struk.shipping_cost)}
+                      -{rupiah(struk.platform_commission_fee)}
                     </td>
                   </tr>
-                )}
-                {/* Untuk marketplace potongan platform sudah mengurangi Total; ditulis sebagai baris struk biasa supaya penjumlahannya terlihat seperti Diskon dan Ongkos kirim. */}
-                {struk.sales_channel !== 'toko' && (
-                  <Fragment>
+                  {struk.platform_service_fee > 0 && (
                     <tr>
                       <td class="py-0.5">
-                        Biaya Komisi ({persenTampil(struk.platform_commission_fee_percent)}%)
+                        Biaya Layanan ({persenTampil(struk.platform_service_fee_percent)}%)
                       </td>
                       <td class="py-0.5 text-right tabular-nums">
-                        -{rupiah(struk.platform_commission_fee)}
+                        -{rupiah(struk.platform_service_fee)}
                       </td>
                     </tr>
-                    {struk.platform_service_fee > 0 && (
-                      <tr>
-                        <td class="py-0.5">
-                          Biaya Layanan ({persenTampil(struk.platform_service_fee_percent)}%)
-                        </td>
-                        <td class="py-0.5 text-right tabular-nums">
-                          -{rupiah(struk.platform_service_fee)}
-                        </td>
-                      </tr>
-                    )}
-                    {struk.platform_dynamic_commission_fee > 0 && (
-                      <tr>
-                        <td class="py-0.5">
-                          Komisi Dinamis ({persenTampil(struk.platform_dynamic_commission_fee_percent)}%)
-                        </td>
-                        <td class="py-0.5 text-right tabular-nums">
-                          -{rupiah(struk.platform_dynamic_commission_fee)}
-                        </td>
-                      </tr>
-                    )}
-                    {struk.platform_logistics_fee > 0 && (
-                      <tr>
-                        <td class="py-0.5">
-                          {labelLogistik(struk.platform_logistics_fee_percent)}
-                        </td>
-                        <td class="py-0.5 text-right tabular-nums">
-                          -{rupiah(struk.platform_logistics_fee)}
-                        </td>
-                      </tr>
-                    )}
+                  )}
+                  {struk.platform_dynamic_commission_fee > 0 && (
                     <tr>
-                      <td class="py-0.5">PPh UMKM (0,5%)</td>
+                      <td class="py-0.5">
+                        Komisi Dinamis ({persenTampil(struk.platform_dynamic_commission_fee_percent)}%)
+                      </td>
                       <td class="py-0.5 text-right tabular-nums">
-                        -{rupiah(struk.platform_withholding_tax)}
+                        -{rupiah(struk.platform_dynamic_commission_fee)}
                       </td>
                     </tr>
+                  )}
+                  {struk.platform_logistics_fee > 0 && (
                     <tr>
-                      <td class="py-0.5">Biaya proses pemesanan</td>
+                      <td class="py-0.5">
+                        {labelLogistik(struk.platform_logistics_fee_percent)}
+                      </td>
                       <td class="py-0.5 text-right tabular-nums">
-                        -{rupiah(struk.platform_order_processing_fee)}
+                        -{rupiah(struk.platform_logistics_fee)}
                       </td>
                     </tr>
-                  </Fragment>
-                )}
-                <tr class="font-bold">
-                  <td class="py-0.5">
-                    {struk.sales_channel !== 'toko' ? 'Estimasi Total Penghasilan' : 'Total'}
-                  </td>
-                  <td class="py-0.5 text-right tabular-nums">{rupiah(struk.total_amount)}</td>
-                </tr>
-                {struk.amount_paid !== null && (
+                  )}
                   <tr>
-                    <td class="py-0.5">Dibayar</td>
-                    <td class="py-0.5 text-right tabular-nums">{rupiah(struk.amount_paid)}</td>
+                    <td class="py-0.5">PPh UMKM (0,5%)</td>
+                    <td class="py-0.5 text-right tabular-nums">
+                      -{rupiah(struk.platform_withholding_tax)}
+                    </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-
-            {/* `hanya-js` karena berbagi nota ke printer thermal butuh JavaScript; tanpa JS kasir tetap mencetak lewat Ctrl+P (`.nota-cetak` dan `@media print` di theme.css). */}
-            <button type="button" class="tombol-halus hanya-js mt-3 w-full" data-cetak-struk>
-              Cetak / bagikan nota
-            </button>
-
-            {/* Tautan GET, bukan tombol, agar menutup struk mengembalikan halaman bersih tanpa hasil POST di riwayat browser; kunci idempotensi berikutnya sudah baru. */}
-            <a href="/kasir" class="tombol-utama mt-3 w-full">Penjualan baru</a>
-          </div>
-
-          {/* Nota cetak berdiri sendiri (bukan CSS print atas panel layar) agar layar dan kertas struk tak saling merusak; hanya `@media print` yang menampilkannya. */}
-          <div class="nota-cetak" data-nota-cetak>
-            <p class="nota-toko">Toko Ayam Aneka Jaya 33</p>
-            <p class="nota-baris-pusat">Bersih dan Halal</p>
-            <p class="nota-baris-pusat">{waktu(struk.created_at)}</p>
-            <p class="nota-baris-pusat">#{struk.id.slice(0, 8)}</p>
-            <hr class="nota-garis" />
-            <p>Kasir: {user.name}</p>
-            <p>
-              Pelanggan:{' '}
-              {strukPelanggan
-                ? namaPelanggan(strukPelanggan)
-                : strukPelangganId
-                  ? 'Pelanggan terdaftar'
-                  : 'Walk-in'}
-            </p>
-            <p>Kanal: {KANAL.find((k) => k.nilai === struk.sales_channel)?.label ?? struk.sales_channel}</p>
-            <p>
-              Metode:{' '}
-              {struk.sales_channel === 'shopee'
-                ? 'ShopeePay'
-                : METODE.find((m) => m.nilai === struk.payment_method)?.label ?? struk.payment_method}
-            </p>
-            <hr class="nota-garis" />
-            <table class="nota-tabel">
-              <tbody>
-                {struk.items.map((it) => (
-                  <Fragment>
-                    <tr>
-                      <td colspan={2}>{it.product_name_snapshot}</td>
-                    </tr>
-                    <tr>
-                      <td>
-                        {it.qty} × {rupiah(it.unit_price)}
-                      </td>
-                      <td class="nota-kanan">{rupiah(it.subtotal)}</td>
-                    </tr>
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-            <hr class="nota-garis" />
-            <table class="nota-tabel">
-              <tbody>
+                  <tr>
+                    <td class="py-0.5">Biaya proses pemesanan</td>
+                    <td class="py-0.5 text-right tabular-nums">
+                      -{rupiah(struk.platform_order_processing_fee)}
+                    </td>
+                  </tr>
+                </Fragment>
+              )}
+              <tr class="font-bold">
+                <td class="py-0.5">
+                  {struk.sales_channel !== 'toko' ? 'Estimasi Total Penghasilan' : 'Total'}
+                </td>
+                <td class="py-0.5 text-right tabular-nums">{rupiah(struk.total_amount)}</td>
+              </tr>
+              {struk.amount_paid !== null && (
                 <tr>
-                  <td>Subtotal</td>
-                  <td class="nota-kanan">{rupiah(struk.subtotal)}</td>
+                  <td class="py-0.5">Dibayar</td>
+                  <td class="py-0.5 text-right tabular-nums">{rupiah(struk.amount_paid)}</td>
                 </tr>
-                {struk.shipping_cost > 0 && (
+              )}
+            </tbody>
+          </table>
+
+          {/* `hanya-js` karena berbagi nota ke printer thermal butuh JavaScript; tanpa JS kasir tetap mencetak lewat Ctrl+P (`.nota-cetak` dan `@media print` di theme.css). */}
+          <button type="button" class="tombol-halus hanya-js mt-3 w-full" data-cetak-struk>
+            Cetak / bagikan nota
+          </button>
+
+          {/* Tautan GET, bukan tombol, agar menutup struk mengembalikan halaman bersih tanpa hasil POST di riwayat browser; kunci idempotensi berikutnya sudah baru. */}
+          <a href="/kasir" class="tombol-utama mt-3 w-full">Penjualan baru</a>
+        </div>
+
+        {/* Nota cetak berdiri sendiri (bukan CSS print atas panel layar) agar layar dan kertas struk tak saling merusak; hanya `@media print` yang menampilkannya. */}
+        <div class="nota-cetak" data-nota-cetak>
+          <p class="nota-toko">Toko Ayam Aneka Jaya 33</p>
+          <p class="nota-baris-pusat">Bersih dan Halal</p>
+          <p class="nota-baris-pusat">{waktu(struk.created_at)}</p>
+          <p class="nota-baris-pusat">#{struk.id.slice(0, 8)}</p>
+          <hr class="nota-garis" />
+          <p>Kasir: {user.name}</p>
+          <p>
+            Pelanggan:{' '}
+            {strukPelanggan
+              ? namaPelanggan(strukPelanggan)
+              : strukPelangganId
+                ? 'Pelanggan terdaftar'
+                : 'Walk-in'}
+          </p>
+          <p>Kanal: {KANAL.find((k) => k.nilai === struk.sales_channel)?.label ?? struk.sales_channel}</p>
+          <p>
+            Metode:{' '}
+            {struk.sales_channel === 'shopee'
+              ? 'ShopeePay'
+              : METODE.find((m) => m.nilai === struk.payment_method)?.label ?? struk.payment_method}
+          </p>
+          <hr class="nota-garis" />
+          <table class="nota-tabel">
+            <tbody>
+              {struk.items.map((it) => (
+                <Fragment>
                   <tr>
-                    <td>Ongkos kirim</td>
-                    <td class="nota-kanan">{rupiah(struk.shipping_cost)}</td>
+                    <td colspan={2}>{it.product_name_snapshot}</td>
                   </tr>
-                )}
-                {struk.shipping_borne_by_store && (
                   <tr>
-                    <td>Diskon ongkir</td>
-                    <td class="nota-kanan">-{rupiah(struk.shipping_cost)}</td>
+                    <td>
+                      {it.qty} × {rupiah(it.unit_price)}
+                    </td>
+                    <td class="nota-kanan">{rupiah(it.subtotal)}</td>
                   </tr>
-                )}
-                {struk.sales_channel !== 'toko' && (
-                  <Fragment>
-                    <tr>
-                      <td>Biaya Komisi ({persenTampil(struk.platform_commission_fee_percent)}%)</td>
-                      <td class="nota-kanan">-{rupiah(struk.platform_commission_fee)}</td>
-                    </tr>
-                    {struk.platform_service_fee > 0 && (
-                      <tr>
-                        <td>Biaya Layanan ({persenTampil(struk.platform_service_fee_percent)}%)</td>
-                        <td class="nota-kanan">-{rupiah(struk.platform_service_fee)}</td>
-                      </tr>
-                    )}
-                    {struk.platform_dynamic_commission_fee > 0 && (
-                      <tr>
-                        <td>Komisi Dinamis ({persenTampil(struk.platform_dynamic_commission_fee_percent)}%)</td>
-                        <td class="nota-kanan">-{rupiah(struk.platform_dynamic_commission_fee)}</td>
-                      </tr>
-                    )}
-                    {struk.platform_logistics_fee > 0 && (
-                      <tr>
-                        <td>{labelLogistik(struk.platform_logistics_fee_percent)}</td>
-                        <td class="nota-kanan">-{rupiah(struk.platform_logistics_fee)}</td>
-                      </tr>
-                    )}
-                    <tr>
-                      <td>PPh UMKM (0,5%)</td>
-                      <td class="nota-kanan">-{rupiah(struk.platform_withholding_tax)}</td>
-                    </tr>
-                    <tr>
-                      <td>Biaya proses pemesanan</td>
-                      <td class="nota-kanan">-{rupiah(struk.platform_order_processing_fee)}</td>
-                    </tr>
-                  </Fragment>
-                )}
-                <tr class="nota-total">
-                  <td>{struk.sales_channel !== 'toko' ? 'Estimasi Total Penghasilan' : 'Total'}</td>
-                  <td class="nota-kanan">{rupiah(struk.total_amount)}</td>
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+          <hr class="nota-garis" />
+          <table class="nota-tabel">
+            <tbody>
+              <tr>
+                <td>Subtotal</td>
+                <td class="nota-kanan">{rupiah(struk.subtotal)}</td>
+              </tr>
+              {struk.shipping_cost > 0 && (
+                <tr>
+                  <td>Ongkos kirim</td>
+                  <td class="nota-kanan">{rupiah(struk.shipping_cost)}</td>
                 </tr>
-                {struk.amount_paid !== null && (
+              )}
+              {struk.shipping_borne_by_store && (
+                <tr>
+                  <td>Diskon ongkir</td>
+                  <td class="nota-kanan">-{rupiah(struk.shipping_cost)}</td>
+                </tr>
+              )}
+              {struk.sales_channel !== 'toko' && (
+                <Fragment>
                   <tr>
-                    <td>Dibayar</td>
-                    <td class="nota-kanan">{rupiah(struk.amount_paid)}</td>
+                    <td>Biaya Komisi ({persenTampil(struk.platform_commission_fee_percent)}%)</td>
+                    <td class="nota-kanan">-{rupiah(struk.platform_commission_fee)}</td>
                   </tr>
-                )}
-                {struk.change_amount !== null && (
+                  {struk.platform_service_fee > 0 && (
+                    <tr>
+                      <td>Biaya Layanan ({persenTampil(struk.platform_service_fee_percent)}%)</td>
+                      <td class="nota-kanan">-{rupiah(struk.platform_service_fee)}</td>
+                    </tr>
+                  )}
+                  {struk.platform_dynamic_commission_fee > 0 && (
+                    <tr>
+                      <td>Komisi Dinamis ({persenTampil(struk.platform_dynamic_commission_fee_percent)}%)</td>
+                      <td class="nota-kanan">-{rupiah(struk.platform_dynamic_commission_fee)}</td>
+                    </tr>
+                  )}
+                  {struk.platform_logistics_fee > 0 && (
+                    <tr>
+                      <td>{labelLogistik(struk.platform_logistics_fee_percent)}</td>
+                      <td class="nota-kanan">-{rupiah(struk.platform_logistics_fee)}</td>
+                    </tr>
+                  )}
                   <tr>
-                    <td>Kembalian</td>
-                    <td class="nota-kanan">{rupiah(struk.change_amount)}</td>
+                    <td>PPh UMKM (0,5%)</td>
+                    <td class="nota-kanan">-{rupiah(struk.platform_withholding_tax)}</td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-            <hr class="nota-garis" />
-            <p class="nota-baris-pusat">Terima kasih!</p>
-          </div>
-          </Fragment>
-        )}
-      </aside>
-    )}
+                  <tr>
+                    <td>Biaya proses pemesanan</td>
+                    <td class="nota-kanan">-{rupiah(struk.platform_order_processing_fee)}</td>
+                  </tr>
+                </Fragment>
+              )}
+              <tr class="nota-total">
+                <td>{struk.sales_channel !== 'toko' ? 'Estimasi Total Penghasilan' : 'Total'}</td>
+                <td class="nota-kanan">{rupiah(struk.total_amount)}</td>
+              </tr>
+              {struk.amount_paid !== null && (
+                <tr>
+                  <td>Dibayar</td>
+                  <td class="nota-kanan">{rupiah(struk.amount_paid)}</td>
+                </tr>
+              )}
+              {struk.change_amount !== null && (
+                <tr>
+                  <td>Kembalian</td>
+                  <td class="nota-kanan">{rupiah(struk.change_amount)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <hr class="nota-garis" />
+          <p class="nota-baris-pusat">Terima kasih!</p>
+        </div>
+        </Fragment>
+      )}
+    </aside>
   </form>
 
   {/* Di ponsel panel keranjang ada di bawah katalog yang panjang; bilah ini memberi ringkasan dan tautan ke panelnya, tidak dirender di layar lebar. */}
-  {bolehTransaksi && (
-    <div class="bilah-bawah lg:hidden">
-      <span class="text-sm text-[var(--color-teks-lembut)]">
-        <span data-bilah-item>{totalItem}</span> pack
-      </span>
-      <span class="ml-auto text-base font-bold tabular-nums" data-bilah-total>
-        {rupiah(totalTagihan)}
-      </span>
-      <a href="#keranjang" class="tombol-utama min-h-11">Keranjang</a>
-    </div>
-  )}
+  <div class="bilah-bawah lg:hidden">
+    <span class="text-sm text-[var(--color-teks-lembut)]">
+      <span data-bilah-item>{totalItem}</span> pack
+    </span>
+    <span class="ml-auto text-base font-bold tabular-nums" data-bilah-total>
+      {rupiah(totalTagihan)}
+    </span>
+    <a href="#keranjang" class="tombol-utama min-h-11">Keranjang</a>
+  </div>
 </AppShell>
 
 {/* Progressive enhancement: skrip hanya menulis ke `input[name=qty]` dan teks yang ada, tak merakit request, jadi server menerima data sama dengan atau tanpa JS; format rupiah harus sama dengan `format.ts`. */}
@@ -1533,9 +1490,6 @@ function ringkasBatch(p: Product): string {
   (function () {
     var borang = document.getElementById('borang-kasir');
     if (!borang) return;
-
-    // Mode lihat-saja tidak punya kendali jumlah maupun keranjang, jadi skrip berhenti dan halaman jatuh ke jalur tanpa-JS dengan saringan lewat server.
-    if (borang.dataset.transaksi !== 'ya') return;
 
     // Baris pertama menyalakan saklar CSS (`.hanya-js` / `.tanpa-js` di theme.css) agar stepper muncul dan kolom angka katalog hilang.
     document.documentElement.dataset.js = 'ya';

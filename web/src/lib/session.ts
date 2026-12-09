@@ -56,16 +56,16 @@ const HALAMAN_UMUM = [
   ...HALAMAN_PUBLIK,
 ];
 
-/** Satu-satunya daftar halaman per peran (awalan path) dipakai middleware dan menu AppShell agar tak menyimpang; pengepak membuka /kasir hanya untuk membaca dan backend menolak checkout-nya. */
+/** Satu-satunya daftar halaman per peran (awalan path) dipakai middleware dan menu AppShell agar tak menyimpang. */
 const AKSES: Record<Role, readonly string[] | 'semua'> = {
   owner: 'semua',
   kasir: ['/kasir'],
-  pengepak: ['/tiket', '/kasir'],
+  pengepak: ['/tiket'],
   supervisor: ['/kasir', '/pesanan'],
 };
 
-/** Peran yang diberi tautan Pengaturan; di luar owner isinya hanya Akun (halaman umum), kasir dan pengepak tetap tanpa tautan. */
-const ADA_PENGATURAN: readonly Role[] = ['owner', 'supervisor'];
+/** Peran yang diberi tautan Pengaturan; di luar owner isinya hanya Akun (halaman umum), kasir tetap tanpa tautan. */
+const ADA_PENGATURAN: readonly Role[] = ['owner', 'supervisor', 'pengepak'];
 
 export function adaPengaturan(role: Role): boolean {
   return ADA_PENGATURAN.includes(role);
