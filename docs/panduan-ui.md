@@ -361,18 +361,18 @@ berjajar dua: kartu pertama (dan terakhir bila ganjil) selebar penuh, sisanya
 padat tanpa `.kartu-angka-bantu` (kecuali yang berisi tautan).
 
 **Saringan laporan.** Semua tab `/laporan` (dan analitik pelanggan) memakai
-`components/SaringanPeriode.astro`, tersusun tiga lapis:
+`components/SaringanPeriode.astro`, satu `.kartu-rapat` berisi tiga baris:
 
-1. Pil periode sekali ketuk berupa tautan (`.pil-aktif`/`.pil-diam`,
-   `aria-current`); membungkus ke baris baru agar pil aktif selalu terlihat.
+1. Pil periode sekali ketuk berupa tautan (`aria-current`, empat per baris di bawah
+   `lg`) dan tombol Filter di sampingnya.
 2. Ringkasan: tanggal nyata periode aktif, chip bertanda × untuk tanggal
    pilihan, metode bayar, dan jenis pembeli, serta tautan Reset.
-3. Form GET untuk tanggal pilihan dan saringan lain. Di ponsel tersembunyi di
-   balik `<label>` ke checkbox `peer sr-only`, jadi jalan tanpa JS; lencananya
-   hanya menghitung isi panel.
+3. Form GET untuk tanggal pilihan dan saringan lain, tertutup di semua lebar
+   sampai Filter diketuk (`<label>` ke checkbox `peer sr-only`, jadi jalan tanpa
+   JS); lencana Filter menghitung isi form yang aktif.
 
 `metodeJenis` menambah metode bayar dan jenis pembeli, slot `aksi` untuk tombol
-di samping Terapkan, slot `aksi-ponsel` untuk tombol di samping Filter. Kemarin,
+di samping Filter. Kemarin,
 7 Hari Terakhir, dan Bulan Lalu dihitung di web lalu dikirim sebagai
 `from`/`to`; `top_periode` hanya menerima nilai `PERIODE`.
 

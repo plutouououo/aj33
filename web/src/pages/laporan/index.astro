@@ -105,12 +105,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 
   <SaringanPeriode saringan={saringan} metodeJenis>
     {tautanSheet && (
-      <a slot="aksi" class="tombol-utama whitespace-nowrap max-md:hidden" href={tautanSheet} target="_blank" rel="noopener">
-        Laporan Harian ↗
-      </a>
-    )}
-    {tautanSheet && (
-      <a slot="aksi-ponsel" class="tombol-utama md:hidden" href={tautanSheet} target="_blank" rel="noopener">
+      <a slot="aksi" class="tombol-utama whitespace-nowrap" href={tautanSheet} target="_blank" rel="noopener">
         Laporan Harian ↗
       </a>
     )}

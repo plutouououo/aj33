@@ -1,5 +1,5 @@
 ---
-/** Saringan semua tab laporan: pil periode berupa tautan, ringkasan saringan aktif yang bisa dihapus, lalu form GET untuk tanggal pilihan dan saringan lain (di ponsel di balik tombol berbasis checkbox `peer`). */
+/** Saringan semua tab laporan dalam satu kartu: pil periode berupa tautan, ringkasan saringan aktif, lalu form GET yang dibuka tombol Filter berbasis checkbox. */
 import {
   JENIS,
   METODE,
@@ -30,7 +30,6 @@ const tanggalPilihan = saringan.periode === PERIODE_TANGGAL;
 // Periode sudah terlihat di pil, jadi lencana hanya menghitung yang tersembunyi di panel.
 const jumlahAktif =
   [tanggalPilihan, metodeJenis && saringan.metode, metodeJenis && saringan.jenis].filter(Boolean).length + aktifTambahan;
-const adaAksiPonsel = Astro.slots.has('aksi-ponsel');
 const adaIsianLain = metodeJenis || Astro.slots.has('default');
 
 const chip = [
@@ -39,111 +38,119 @@ const chip = [
   metodeJenis && saringan.jenis && { label: labelJenis(saringan.jenis), hapus: tautanSaringan(url, { jenis: null }) },
 ].filter((c): c is { label: string; hapus: string } => Boolean(c));
 
-const rentang = labelRentang(saringan);
+const rentang = labelRentang(saringan) || (saringan.periode === 'all' ? 'Semua tanggal' : '');
+// Label pendek agar pil muat empat per baris di ponsel.
+const PENDEK: Record<string, string> = { last_7_days: '7 Hari', all: 'Semua' };
 // Periode ikut terkirim saat Terapkan, supaya mengganti metode bayar tak mengembalikan periode ke Bulan Ini.
 const periodeTersembunyi = tanggalPilihan ? null : kueriPeriodeHalaman(saringan).get('periode');
 const bisaReset = kueriPeriodeHalaman(saringan).size > 0 || jumlahAktif > 0;
 ---
 
-<div class="mb-5 space-y-3 print:hidden">
-  <nav aria-label="Pilihan periode" class="flex flex-wrap gap-2">
-    {PIL_PERIODE.map((p) => (
-      <a
-        href={tautanPeriode(url, p.nilai)}
-        class={saringan.periode === p.nilai ? 'pil-aktif' : 'pil-diam bg-white'}
-        aria-current={saringan.periode === p.nilai ? 'page' : undefined}
-      >
-        {p.label}
-      </a>
-    ))}
-  </nav>
+<div class="group kartu-rapat mb-5 print:!hidden">
+  <input type="checkbox" id="buka-saringan" class="peer sr-only" />
 
-  {(rentang || chip.length > 0 || bisaReset) && (
-    <div class="flex flex-wrap items-center gap-2">
-      {rentang && <span class="text-xs text-[var(--color-teks-lembut)]">{rentang}</span>}
-      {chip.map((c) => (
-        <a class="pil-diam gap-2 bg-white" href={c.hapus} aria-label={`Hapus saringan ${c.label}`}>
-          {c.label}<span aria-hidden="true">×</span>
+  <div class="flex flex-col gap-2 p-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+    <nav aria-label="Pilihan periode" class="grid grid-cols-4 gap-1 lg:flex lg:flex-wrap">
+      {PIL_PERIODE.map((p) => (
+        <a
+          href={tautanPeriode(url, p.nilai)}
+          class:list={[
+            'flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-1 text-xs transition-colors last:col-span-2 md:text-sm lg:px-3 xl:px-4',
+            saringan.periode === p.nilai ? 'bg-tinta font-semibold text-teks' : 'bg-[var(--color-ceruk)] hover:bg-[var(--color-ceruk-tekan)] lg:bg-transparent lg:hover:bg-[var(--color-ceruk)]',
+          ]}
+          aria-current={saringan.periode === p.nilai ? 'page' : undefined}
+        >
+          {PENDEK[p.nilai] ?? p.label}
         </a>
       ))}
-      {bisaReset && <a class="aksi-baris" href={url.pathname}>Reset</a>}
+    </nav>
+
+    <div class="flex gap-2 *:flex-1 lg:ml-auto lg:*:flex-none">
+      <label
+        for="buka-saringan"
+        class="tombol-halus cursor-pointer gap-2 group-has-[#buka-saringan:checked]:border-oranye-600 group-has-[#buka-saringan:checked]:bg-oranye-50 group-has-[#buka-saringan:checked]:text-oranye-700 group-has-[#buka-saringan:focus-visible]:ring-2 group-has-[#buka-saringan:focus-visible]:ring-oranye-700"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 5h18M6 12h12M10 19h4" />
+        </svg>
+        {adaIsianLain ? 'Filter' : 'Pilih Tanggal'}
+        {jumlahAktif > 0 && <span class="lencana bg-tinta text-teks">{jumlahAktif}</span>}
+      </label>
+      <slot name="aksi" />
+    </div>
+  </div>
+
+  {(rentang || chip.length > 0 || bisaReset) && (
+    <div class="flex flex-wrap items-center gap-2 border-t border-[var(--color-garis-lembut)] px-4 py-2">
+      {rentang && <span class="py-1.5 text-xs text-[var(--color-teks-lembut)]">{rentang}</span>}
+      {chip.map((c) => (
+        <a
+          class="flex min-h-11 items-center gap-2 rounded-full bg-[var(--color-ceruk)] px-3 text-xs font-medium hover:bg-[var(--color-ceruk-tekan)] md:min-h-8"
+          href={c.hapus}
+          aria-label={`Hapus saringan ${c.label}`}
+        >
+          {c.label}<span class="text-base leading-none" aria-hidden="true">×</span>
+        </a>
+      ))}
+      {bisaReset && <a class="aksi-baris ml-auto !text-xs md:!min-h-8" href={url.pathname}>Reset</a>}
     </div>
   )}
 
-  <div class="grid grid-cols-2 gap-2 md:block">
-    <input type="checkbox" id="buka-saringan" class="peer sr-only" />
-    <label
-      for="buka-saringan"
-      class:list={[
-        'tombol-halus cursor-pointer gap-2 md:hidden peer-checked:border-oranye-600 peer-checked:bg-oranye-50 peer-checked:text-oranye-700 peer-focus-visible:ring-2 peer-focus-visible:ring-oranye-700',
-        !adaAksiPonsel && 'col-span-2',
-      ]}
-    >
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 5h18M6 12h12M10 19h4" />
-      </svg>
-      {adaIsianLain ? 'Filter' : 'Pilih Tanggal'}
-      {jumlahAktif > 0 && <span class="lencana bg-tinta text-teks">{jumlahAktif}</span>}
-    </label>
-    <slot name="aksi-ponsel" />
+  {/* Kolom isian tumbuh sama rata dan tombol tetap selebar isinya, jadi di layar lebar semuanya muat sebaris. */}
+  <form
+    method="GET"
+    id="saringan"
+    class="hidden gap-4 border-t border-[var(--color-garis-lembut)] p-4 peer-checked:grid sm:grid-cols-2 md:gap-3 md:p-5 md:peer-checked:flex md:flex-wrap md:items-end md:[&>div:not([data-aksi])]:min-w-0 md:[&>div:not([data-aksi])]:flex-1 md:[&>div:not([data-aksi])]:basis-28"
+  >
+    {periodeTersembunyi && <input type="hidden" name="periode" value={periodeTersembunyi} />}
 
-    {/* Kolom isian tumbuh sama rata dan tombol tetap selebar isinya, jadi di layar lebar semuanya muat sebaris dan baru membungkus bila layar terlalu sempit. */}
-    <form
-      method="GET"
-      id="saringan"
-      class="kartu col-span-2 hidden gap-4 peer-checked:grid sm:grid-cols-2 md:flex md:flex-wrap md:items-end md:gap-3 md:[&>div:not([data-aksi])]:min-w-0 md:[&>div:not([data-aksi])]:flex-1 md:[&>div:not([data-aksi])]:basis-28"
-    >
-      {periodeTersembunyi && <input type="hidden" name="periode" value={periodeTersembunyi} />}
+    <div class="md:!min-w-40">
+      <label class="label" for="dari">Dari Tanggal</label>
+      <input class="kolom kolom-pil" type="date" id="dari" name="dari" value={saringan.dari} max={saringan.sampai || undefined} />
+    </div>
 
-      <div class="md:!min-w-40">
-        <label class="label" for="dari">Dari Tanggal</label>
-        <input class="kolom kolom-pil" type="date" id="dari" name="dari" value={saringan.dari} max={saringan.sampai || undefined} />
-      </div>
+    <div class="md:!min-w-40">
+      <label class="label" for="sampai">Sampai Tanggal</label>
+      <input class="kolom kolom-pil" type="date" id="sampai" name="sampai" value={saringan.sampai} min={saringan.dari || undefined} />
+    </div>
 
-      <div class="md:!min-w-40">
-        <label class="label" for="sampai">Sampai Tanggal</label>
-        <input class="kolom kolom-pil" type="date" id="sampai" name="sampai" value={saringan.sampai} min={saringan.dari || undefined} />
-      </div>
+    {
+      metodeJenis && (
+        <>
+          <div>
+            <label class="label" for="metode">Metode Bayar</label>
+            <select class="kolom kolom-pil" id="metode" name="metode">
+              <option value="" selected={!saringan.metode}>Semua Metode</option>
+              {METODE.map((m) => (
+                <option value={m.nilai} selected={saringan.metode === m.nilai}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      {
-        metodeJenis && (
-          <>
-            <div>
-              <label class="label" for="metode">Metode Bayar</label>
-              <select class="kolom kolom-pil" id="metode" name="metode">
-                <option value="" selected={!saringan.metode}>Semua Metode</option>
-                {METODE.map((m) => (
-                  <option value={m.nilai} selected={saringan.metode === m.nilai}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label class="label" for="jenis">Jenis Pembeli</label>
+            <select class="kolom kolom-pil" id="jenis" name="jenis">
+              <option value="" selected={!saringan.jenis}>Semua Jenis</option>
+              {JENIS.map((j) => (
+                <option value={j.nilai} selected={saringan.jenis === j.nilai}>
+                  {j.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </>
+      )
+    }
 
-            <div>
-              <label class="label" for="jenis">Jenis Pembeli</label>
-              <select class="kolom kolom-pil" id="jenis" name="jenis">
-                <option value="" selected={!saringan.jenis}>Semua Jenis</option>
-                {JENIS.map((j) => (
-                  <option value={j.nilai} selected={saringan.jenis === j.nilai}>
-                    {j.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
-        )
-      }
+    <slot />
 
-      <slot />
-
-      <div data-aksi class="flex items-end gap-3 sm:col-span-2 md:shrink-0">
-        <button class="tombol-halus max-md:w-full" type="submit">Terapkan</button>
-        <slot name="aksi" />
-      </div>
-    </form>
-  </div>
+    <div data-aksi class="flex items-end sm:col-span-2 md:shrink-0">
+      <button class="tombol-tinta max-md:w-full" type="submit">Terapkan</button>
+    </div>
+  </form>
 </div>
 
 {/* Hanya menyelaraskan min/max kedua tanggal; tanpa JS rentang terbalik tetap ditukar `bacaSaringan`. */}

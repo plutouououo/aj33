@@ -57,8 +57,7 @@ function tautanHalaman(ke: number): string {
   <SaringanPeriode saringan={saringan} metodeJenis>
     {/* Kata cari ikut terkirim saat saringan diganti, supaya mengganti periode tak diam-diam menghapus pencarian. */}
     {cari && <input type="hidden" name="cari" value={cari} />}
-    <a slot="aksi" class="tombol-utama whitespace-nowrap max-md:hidden" href={tautanEkspor} download>↓ Ekspor CSV</a>
-    <a slot="aksi-ponsel" class="tombol-utama md:hidden" href={tautanEkspor} download>↓ Ekspor CSV</a>
+    <a slot="aksi" class="tombol-utama whitespace-nowrap" href={tautanEkspor} download>↓ Ekspor CSV</a>
   </SaringanPeriode>
 
   <section class="kartu-rapat overflow-x-auto">
