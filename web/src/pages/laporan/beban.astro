@@ -184,13 +184,7 @@ const tautanBatal = `${batal.pathname}${batal.search}`;
   {sukses && <p class="sukses mb-4">{sukses}</p>}
 
   <section class="kartu sasaran-bagian mb-5" id="catat-beban">
-    <h2 class="mb-1 text-base font-bold">{modeUbah ? 'Ubah Beban' : 'Catat Beban'}</h2>
-    <p class="isian-bantu mb-4">
-      Biaya menjalankan toko: gaji, sewa, listrik, kemasan, bensin, iklan. Belanja stok ayam
-      <strong>tidak</strong> dicatat di sini, karena nilainya sudah masuk Harga Pokok lewat harga beli
-      batch saat barangnya terjual. Potongan marketplace, PPh, ongkir ditanggung toko, dan kerugian stok
-      dihitung otomatis dan tampil di tabel Semua Beban.
-    </p>
+    <h2 class="mb-4 text-base font-bold">{modeUbah ? 'Ubah Beban' : 'Catat Beban'}</h2>
 
     <form method="POST" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[10rem_14rem_10rem_1fr_auto]">
       <input type="hidden" name="aksi" value="simpan" />
