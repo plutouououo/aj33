@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../../components/InfoTip.astro';
 import Galat from '../../../components/Galat.astro';
 import AppShell from '../../../layouts/AppShell.astro';
 import { api, ApiRequestError, type EditMassalKelompok } from '../../../lib/api';
@@ -71,27 +72,16 @@ const disaring = Boolean(cari || kategori);
     <Galat pesan="Kamu tidak punya akses ke fitur ini." />
   ) : (
     <>
-      <p class="mb-5 max-w-2xl text-sm text-[var(--color-teks-lembut)]">
-        Unduh berkas xlsx, ubah di Excel atau Google Sheets, lalu unggah lagi. Perubahan tidak langsung masuk:
-        kamu melihat dulu pratinjau tiap baris (<strong>Baru</strong>, <strong>Edit</strong>, <strong>Tetap</strong>,
-        atau <strong>Error</strong>), baru menekan Terapkan.
-      </p>
+      <div class="mb-5"><InfoTip>Unduh berkas xlsx, ubah di Excel atau Google Sheets, lalu unggah lagi. Perubahan tidak langsung masuk: kamu melihat dulu pratinjau tiap baris (<strong>Baru</strong>, <strong>Edit</strong>, <strong>Tetap</strong>, atau <strong>Error</strong>), baru menekan Terapkan.</InfoTip></div>
 
       <div class="mb-6 grid gap-4 md:grid-cols-2">
         <section class="kartu">
-          <h2 class="mb-1 text-base font-bold">1. Atribut utama</h2>
-          <p class="mb-3 text-sm text-[var(--color-teks-lembut)]">
-            Nama produk, nama SEO, kategori, jenis, grade, merek, ukuran, SKU, harga ecer dan grosir tiap platform,
-            batas grosir, batas stok menipis, dan status. Satu baris per produk.
-          </p>
+          <div class="flex items-center gap-2 mb-3"><h2 class="text-base font-bold">1. Atribut utama</h2><InfoTip>Nama produk, nama SEO, kategori, jenis, grade, merek, ukuran, SKU, harga ecer dan grosir tiap platform, batas grosir, batas stok menipis, dan status. Satu baris per produk.</InfoTip></div>
           <a class="tombol-halus" href={tautanEkspor('utama')} download>Unduh xlsx atribut utama</a>
         </section>
 
         <section class="kartu">
-          <h2 class="mb-1 text-base font-bold">2. Atribut stok</h2>
-          <p class="mb-3 text-sm text-[var(--color-teks-lembut)]">
-            Varian dan batch: sisa stok, kedaluwarsa, rak, dan harga beli. Satu baris per batch yang masih bersisa.
-          </p>
+          <div class="flex items-center gap-2 mb-3"><h2 class="text-base font-bold">2. Atribut stok</h2><InfoTip>Varian dan batch: sisa stok, kedaluwarsa, rak, dan harga beli. Satu baris per batch yang masih bersisa.</InfoTip></div>
           <a class="tombol-halus" href={tautanEkspor('stok')} download>Unduh xlsx atribut stok</a>
         </section>
       </div>

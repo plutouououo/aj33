@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../components/InfoTip.astro';
 import Galat from '../components/Galat.astro';
 import AppShell from '../layouts/AppShell.astro';
 import {
@@ -844,9 +845,7 @@ function ringkasBatch(p: Product): string {
                 aria-label="Nomor telepon pelanggan baru"
                 placeholder="No. telepon (opsional)"
               />
-              <p class="text-xs text-[var(--color-teks-lembut)]">
-                Nomor yang sudah pernah dicatat memakai pelanggan lama, bukan dibuat ganda.
-              </p>
+              <InfoTip>Nomor yang sudah pernah dicatat memakai pelanggan lama, bukan dibuat ganda.</InfoTip>
               <button class="tombol-halus" type="submit" name="aksi" value="pelanggan-baru" data-simpan-pelanggan>
                 Simpan pelanggan
               </button>

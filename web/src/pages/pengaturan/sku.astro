@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 /** Kamus kode SKU: SKU maksimum 12 karakter (merek 3 huruf + dua pemisah menyisakan 7), kombinasi yang tak muat ditolak backend dan kode pendeknya didaftarkan di sini. */
 import Galat from '../../components/Galat.astro';
 import PengaturanShell from '../../layouts/PengaturanShell.astro';
@@ -60,18 +61,9 @@ const perBagian = BAGIAN.map((b) => ({
 ---
 
 <PengaturanShell judul="Kamus SKU" user={user}>
-  <p class="mb-5 max-w-prose text-sm text-[var(--color-teks-lembut)]">
-    SKU dirakit otomatis dengan bentuk <code>[JENIS][GRADE]-[MEREK]-[UKURAN]</code>, panjang
-    6–12 karakter. Bagian yang belum terdaftar di sini memakai inisialnya sendiri
-    (<code>Ceker Bersih</code> → <code>CB</code>). Daftarkan kode pendek hanya kalau sebuah
-    kombinasi tidak muat di 12 karakter — backend akan menyebutkan bagian mana yang perlu.
-  </p>
+  <div class="mb-5"><InfoTip>SKU dirakit otomatis dengan bentuk <code>[JENIS][GRADE]-[MEREK]-[UKURAN]</code>, panjang 6–12 karakter. Bagian yang belum terdaftar di sini memakai inisialnya sendiri (<code>Ceker Bersih</code> → <code>CB</code>). Daftarkan kode pendek hanya kalau sebuah kombinasi tidak muat di 12 karakter — backend akan menyebutkan bagian mana yang perlu.</InfoTip></div>
 
-  <p class="mb-5 max-w-prose text-sm text-[var(--color-teks-lembut)]">
-    Menambah atau menghapus entri <strong>tidak mengubah SKU produk yang sudah ada</strong>.
-    SKU dibekukan sejak produk dibuat, supaya label yang sudah tercetak dan listing
-    marketplace tidak ikut berubah artinya.
-  </p>
+  <div class="mb-5"><InfoTip>Menambah atau menghapus entri <strong>tidak mengubah SKU produk yang sudah ada</strong>. SKU dibekukan sejak produk dibuat, supaya label yang sudah tercetak dan listing marketplace tidak ikut berubah artinya.</InfoTip></div>
 
   <Galat pesan={galat} class="mb-4" />
   {sukses && <p class="sukses mb-4">{sukses}</p>}

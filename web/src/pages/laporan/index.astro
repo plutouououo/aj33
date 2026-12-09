@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import Paginasi from '../../components/Paginasi.astro';
 import Peringatan from '../../components/Peringatan.astro';
@@ -349,9 +350,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 
     {
       butir === 'hour' ? (
-        <p class="mt-4 text-xs text-[var(--color-teks-lembut)]">
-          Rincian laba per jam tidak ditampilkan karena beban dicatat per tanggal; laba hari ini ada di kartu Laba.
-        </p>
+        <div class="mt-4"><InfoTip>Rincian laba per jam tidak ditampilkan karena beban dicatat per tanggal; laba hari ini ada di kartu Laba.</InfoTip></div>
       ) : (
         <details class="mt-5 border-t border-[var(--color-garis)] pt-4">
           <summary class="cursor-pointer text-sm font-semibold">

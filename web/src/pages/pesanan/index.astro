@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import Galat from '../../components/Galat.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import {
@@ -170,11 +171,7 @@ function labelBatch(b: ProductBatch): string {
   }
 
   <section class="kartu mb-6">
-    <h2 class="mb-1 font-semibold">Unggah Label Shopee</h2>
-    <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
-      PDF hasil "Cetak Label" di Seller Centre, boleh berisi banyak label. Barang dicocokkan lewat SKU,
-      jadi SKU di Shopee harus sama dengan SKU di app.
-    </p>
+    <div class="flex items-center gap-2 mb-4"><h2 class="font-semibold">Unggah Label Shopee</h2><InfoTip>PDF hasil "Cetak Label" di Seller Centre, boleh berisi banyak label. Barang dicocokkan lewat SKU, jadi SKU di Shopee harus sama dengan SKU di app.</InfoTip></div>
     <form method="POST" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
       <input type="hidden" name="aksi" value="unggah" />
       <input class="kolom max-w-sm" type="file" name="label" accept="application/pdf" required />

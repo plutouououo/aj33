@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import Galat from '../../components/Galat.astro';
 import SaklarProdukInduk from '../../components/SaklarProdukInduk.astro';
 import AppShell from '../../layouts/AppShell.astro';
@@ -175,10 +176,7 @@ function alasanTolak(p: Product): { teks: string; tautan?: string; tautanTeks?: 
 
     <section class="kartu" aria-labelledby="j-varian">
       <h2 id="j-varian" class="mb-1 font-semibold">Varian</h2>
-      <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
-        Pilih produk yang sudah ada sebagai varian. Teks variasinya diambil dari nama SEO tiap
-        produk dan harus sama dengan nama variasi di Shopee.
-      </p>
+      <div class="mb-4"><InfoTip>Pilih produk yang sudah ada sebagai varian. Teks variasinya diambil dari nama SEO tiap produk dan harus sama dengan nama variasi di Shopee.</InfoTip></div>
 
       {/* Tombol cari ada lebih dulu di DOM daripada tombol simpan sehingga Enter di kolom ini mencari, bukan menyimpan. */}
       <div class="isian mb-4">

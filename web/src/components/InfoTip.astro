@@ -1,0 +1,26 @@
+---
+interface Props {
+  label?: string;
+  kanan?: boolean;
+}
+
+const { label = 'Keterangan', kanan = false } = Astro.props;
+---
+
+{/* Pakai <details> supaya jalan tanpa JavaScript dan bisa diketuk di layar sentuh. */}
+<details class="group relative inline-block align-middle">
+  <summary
+    class="grid h-5 w-5 cursor-pointer list-none place-items-center rounded-full border border-[var(--color-teks-lembut)] text-[11px] font-bold italic leading-none text-[var(--color-teks-lembut)] marker:hidden group-open:bg-[var(--color-ceruk-tekan)] [&::-webkit-details-marker]:hidden"
+    aria-label={label}
+  >
+    i
+  </summary>
+  <div
+    class:list={[
+      'absolute top-7 z-20 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-[var(--color-garis)] bg-white p-3 text-left text-xs font-normal normal-case not-italic leading-relaxed text-[var(--color-teks-lembut)] shadow-lg',
+      kanan ? 'right-0' : 'left-0',
+    ]}
+  >
+    <slot />
+  </div>
+</details>

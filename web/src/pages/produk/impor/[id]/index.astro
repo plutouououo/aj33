@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../../../components/InfoTip.astro';
 import Galat from '../../../../components/Galat.astro';
 import Paginasi from '../../../../components/Paginasi.astro';
 import AppShell from '../../../../layouts/AppShell.astro';
@@ -171,12 +172,7 @@ const kategoriBelumJelas = rows
       <div id="daftar-baris" data-daftar>
       {kategoriBelumJelas.length > 0 && (batch.status === 'draft' || batch.status === 'pending_review') && (
         <section class="kartu mb-5">
-          <h2 class="mb-3 text-base font-bold">Pemetaan Kategori</h2>
-          <p class="mb-3 text-sm text-[var(--color-teks-lembut)]">
-            Kategori berikut belum dikenali. Petakan sekali, dan seluruh baris pada halaman ini yang
-            memakai teks yang sama ikut terselesaikan -- pemetaan ini juga diingat untuk unggahan
-            berikutnya.
-          </p>
+          <div class="flex items-center gap-2 mb-3"><h2 class="text-base font-bold">Pemetaan Kategori</h2><InfoTip>Kategori berikut belum dikenali. Petakan sekali, dan seluruh baris pada halaman ini yang memakai teks yang sama ikut terselesaikan -- pemetaan ini juga diingat untuk unggahan berikutnya.</InfoTip></div>
           <div class="flex flex-col gap-2">
             {kategoriBelumJelas.map((teks) => (
               <form method="POST" class="flex flex-wrap items-center gap-2">

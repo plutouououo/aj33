@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import Galat from '../../components/Galat.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import { api, ApiRequestError, type Pengguna, type Ticket } from '../../lib/api';
@@ -259,9 +260,7 @@ const teksWa = lapor
 
             {lapor && (
               <div class="mb-4 flex flex-col gap-2" data-bagikan-wa>
-                <p class="text-sm text-[var(--color-teks-lembut)]">
-                  Kirim foto barang ke WhatsApp owner, lalu tunggu owner menyelesaikan tugas ini setelah ACC.
-                </p>
+                <InfoTip>Kirim foto barang ke WhatsApp owner, lalu tunggu owner menyelesaikan tugas ini setelah ACC.</InfoTip>
                 <label class="tombol-halus w-full cursor-pointer text-center" data-foto-label hidden>
                   Ambil foto barang
                   <input class="sr-only" type="file" accept="image/*" capture="environment" data-foto />
@@ -287,9 +286,7 @@ const teksWa = lapor
             )}
 
             {!owner && pemegang && tiket.status === 'packing' && (
-              <p class="mb-4 text-sm text-[var(--color-teks-lembut)]">
-                Centang tiap barang yang sudah disiapkan.
-              </p>
+              <div class="mb-4"><InfoTip>Centang tiap barang yang sudah disiapkan.</InfoTip></div>
             )}
 
             {lanjut && (
@@ -308,9 +305,7 @@ const teksWa = lapor
                 <button class="tombol-bahaya w-full" type="submit">
                   Batalkan tugas
                 </button>
-                <p class="mt-2 text-xs text-[var(--color-teks-lembut)]">
-                  Pesanan kembali ke Pesanan Masuk. Stok tidak berubah.
-                </p>
+                <div class="mt-2"><InfoTip>Pesanan kembali ke Pesanan Masuk. Stok tidak berubah.</InfoTip></div>
               </form>
             )}
 

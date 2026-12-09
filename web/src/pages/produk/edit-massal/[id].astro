@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../../components/InfoTip.astro';
 import Galat from '../../../components/Galat.astro';
 import Paginasi from '../../../components/Paginasi.astro';
 import AppShell from '../../../layouts/AppShell.astro';
@@ -113,9 +114,7 @@ function tautan(status: EditMassalStatusBaris | null, ke = 1): string {
     </p>
   )}
   {!sudahDiterapkan && detail.ringkasan.error > 0 && (
-    <p class="mb-5 text-sm text-[var(--color-teks-lembut)]">
-      Baris Error dilewati saat diterapkan. Perbaiki di berkas lalu unggah ulang bila ingin ikut diproses.
-    </p>
+    <div class="mb-5"><InfoTip>Baris Error dilewati saat diterapkan. Perbaiki di berkas lalu unggah ulang bila ingin ikut diproses.</InfoTip></div>
   )}
 
   <div class="mb-4 flex gap-2 overflow-x-auto pb-1 tanpa-scrollbar">

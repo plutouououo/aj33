@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import SaringanPeriode from '../../components/SaringanPeriode.astro';
 import TabLaporan from '../../components/TabLaporan.astro';
@@ -84,7 +85,7 @@ const butir = laporan.granularity;
   <section class="kartu-rapat overflow-x-auto">
     <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-garis)] px-5 py-4">
       <h2 class="text-base font-bold">Uang Masuk {butir === 'month' ? 'per Bulan' : 'per Hari'}</h2>
-      <p class="text-xs text-[var(--color-teks-lembut)]">Cocokkan dengan uang laci, mutasi rekening, dan saldo marketplace</p>
+      <InfoTip>Cocokkan dengan uang laci, mutasi rekening, dan saldo marketplace</InfoTip>
     </div>
 
     <table class="tabel min-w-[44rem]">

@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 /** Token unggah label untuk Shortcut iPhone beserta cara memasangnya; token hanya bisa mencatat label Shopee, bukan membuka bagian lain aplikasi. */
 import Galat from '../../components/Galat.astro';
 import PengaturanShell from '../../layouts/PengaturanShell.astro';
@@ -38,11 +39,7 @@ const alamat = `${Astro.url.origin}/unggah-label`;
 ---
 
 <PengaturanShell judul="Shortcut iPhone" user={user}>
-  <p class="mb-5 max-w-prose text-sm text-[var(--color-teks-lembut)]">
-    iPhone tidak bisa membagikan berkas langsung ke aplikasi ini, jadi PDF label Shopee dikirim lewat
-    Shortcut. Shortcut memakai token unggah yang <strong>hanya bisa mencatat label</strong>; pesanan
-    yang tercatat muncul di Pesanan Masuk untuk dikirim ke pengepak seperti biasa.
-  </p>
+  <div class="mb-5"><InfoTip>iPhone tidak bisa membagikan berkas langsung ke aplikasi ini, jadi PDF label Shopee dikirim lewat Shortcut. Shortcut memakai token unggah yang <strong>hanya bisa mencatat label</strong>; pesanan yang tercatat muncul di Pesanan Masuk untuk dikirim ke pengepak seperti biasa.</InfoTip></div>
 
   <Galat pesan={galat} class="mb-4" />
   {sukses && <p class="sukses mb-4">{sukses}</p>}
@@ -113,9 +110,6 @@ const alamat = `${Astro.url.origin}/unggah-label`;
       <li>Tambah aksi <strong>Get Dictionary Value</strong>: key <code>pesan</code>, dari <em>Contents of URL</em>.</li>
       <li>Tambah aksi <strong>Show Notification</strong> berisi <em>Dictionary Value</em>.</li>
     </ol>
-    <p class="mt-3 text-sm text-[var(--color-teks-lembut)]">
-      Pakainya: buka PDF label, ketuk Share, pilih Shortcut tadi. Notifikasi menyebut berapa pesanan
-      tercatat; kirim tugas packing-nya dari Pesanan Masuk.
-    </p>
+    <div class="mt-3"><InfoTip>Pakainya: buka PDF label, ketuk Share, pilih Shortcut tadi. Notifikasi menyebut berapa pesanan tercatat; kirim tugas packing-nya dari Pesanan Masuk.</InfoTip></div>
   </section>
 </PengaturanShell>

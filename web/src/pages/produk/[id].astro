@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import Galat from '../../components/Galat.astro';
 import IsianHarga from '../../components/IsianHarga.astro';
 import AppShell from '../../layouts/AppShell.astro';
@@ -1026,12 +1027,7 @@ const DEKAT_KEDALUWARSA = 30;
               <form method="POST" class="flex flex-wrap items-center justify-between gap-3">
                 <input type="hidden" name="aksi" value="hapus" />
                 <div class="max-w-xl">
-                  <p class="text-xs text-[var(--color-teks-lembut)]">
-                    Produk yang pernah terjual di kasir, masih punya stok, masih ada di tugas
-                    packing, pesanan marketplace, listing, atau daftar belanja, hanya bisa
-                    dinonaktifkan. Produk baru yang salah input bisa dihapus setelah batch-nya
-                    dibatalkan.
-                  </p>
+                  <InfoTip>Produk yang pernah terjual di kasir, masih punya stok, masih ada di tugas packing, pesanan marketplace, listing, atau daftar belanja, hanya bisa dinonaktifkan. Produk baru yang salah input bisa dihapus setelah batch-nya dibatalkan.</InfoTip>
                   {punyaVarian && (
                     <label class="mt-2 flex items-center gap-2 text-sm">
                       <input type="checkbox" name="lepas_varian" value="1" required />

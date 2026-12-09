@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 /** Pengaturan harga: batas grosir bawaan untuk produk yang tak mengatur batasnya sendiri (jumlah pack lebih dari batas memakai harga grosir kanalnya) dan persen potongan Shopee dan Tokopedia yang jadi bawaan kasir. */
 import Galat from '../../components/Galat.astro';
 import PengaturanShell from '../../layouts/PengaturanShell.astro';
@@ -118,10 +119,7 @@ const keTeksPersen = (pecahan: number): string => String(Number((pecahan * 100).
   {sukses && <p class="sukses mb-4">{sukses}</p>}
 
   <form method="POST" class="kartu borang-tegak mb-6">
-    <h2 class="font-semibold">Batas grosir bawaan</h2>
-    <p class="text-sm text-[var(--color-teks-lembut)]">
-      Dipakai produk yang batas grosirnya dikosongkan. Batas tiap produk di tiap kanal diatur di halaman produknya.
-    </p>
+    <div class="flex items-center gap-2 "><h2 class="font-semibold">Batas grosir bawaan</h2><InfoTip>Dipakai produk yang batas grosirnya dikosongkan. Batas tiap produk di tiap kanal diatur di halaman produknya.</InfoTip></div>
 
     <div class="isian isian-pendek">
       <label class="label" for="wholesale_threshold_qty">Grosir bila lebih dari (pack)</label>
@@ -187,12 +185,7 @@ const keTeksPersen = (pecahan: number): string => String(Number((pecahan * 100).
 
   <form method="POST" class="kartu borang-tegak mb-6">
     <input type="hidden" name="aksi" value="biaya-tiktok" />
-    <h2 class="font-semibold">Biaya Tokopedia / TikTok Shop</h2>
-    <p class="text-sm text-[var(--color-teks-lembut)]">
-      Komisi dihitung dari omzet barang, sedangkan biaya layanan logistik berupa nominal tetap per transaksi
-      (bukan per produk), sama seperti rincian "Detail Penyelesaian Pembayaran" di aplikasi penjual. Cocokkan
-      dengan pesanan asli bila angkanya berubah.
-    </p>
+    <div class="flex items-center gap-2 "><h2 class="font-semibold">Biaya Tokopedia / TikTok Shop</h2><InfoTip>Komisi dihitung dari omzet barang, sedangkan biaya layanan logistik berupa nominal tetap per transaksi (bukan per produk), sama seperti rincian "Detail Penyelesaian Pembayaran" di aplikasi penjual. Cocokkan dengan pesanan asli bila angkanya berubah.</InfoTip></div>
 
     <div class="isian isian-pendek">
       <label class="label" for="tiktok_commission_percent">Biaya komisi platform (%)</label>

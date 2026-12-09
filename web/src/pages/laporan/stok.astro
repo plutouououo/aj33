@@ -1,4 +1,5 @@
 ---
+import InfoTip from '../../components/InfoTip.astro';
 import AppShell from '../../layouts/AppShell.astro';
 import Paginasi from '../../components/Paginasi.astro';
 import Peringatan from '../../components/Peringatan.astro';
@@ -96,8 +97,7 @@ const rincianRugi = KERUGIAN.map((a) => ({ ...a, slice: losses.find((l) => l.rea
 
   <section class="kartu-rapat mb-6 overflow-x-auto" id="pembelian" data-daftar>
     <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-garis)] px-5 py-4">
-      <h2 class="text-base font-bold">Pembelian Stok</h2>
-      <p class="text-xs text-[var(--color-teks-lembut)]">Batch yang dicatat masuk lewat halaman produk atau impor</p>
+      <div class="flex items-center gap-2 "><h2 class="text-base font-bold">Pembelian Stok</h2><InfoTip>Batch yang dicatat masuk lewat halaman produk atau impor</InfoTip></div>
     </div>
     <table class="tabel tabel-kartu">
       <thead>
@@ -145,8 +145,7 @@ const rincianRugi = KERUGIAN.map((a) => ({ ...a, slice: losses.find((l) => l.rea
 
   <section class="kartu-rapat overflow-x-auto" id="pengurangan" data-daftar>
     <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-garis)] px-5 py-4">
-      <h2 class="text-base font-bold">Pengurangan Stok Manual</h2>
-      <p class="text-xs text-[var(--color-teks-lembut)]">Hanya rusak, kedaluwarsa, dan hilang yang dihitung kerugian</p>
+      <div class="flex items-center gap-2 "><h2 class="text-base font-bold">Pengurangan Stok Manual</h2><InfoTip>Hanya rusak, kedaluwarsa, dan hilang yang dihitung kerugian</InfoTip></div>
     </div>
     <table class="tabel tabel-kartu">
       <thead>
@@ -188,9 +187,7 @@ const rincianRugi = KERUGIAN.map((a) => ({ ...a, slice: losses.find((l) => l.rea
       </tbody>
     </table>
     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-garis)] px-5 py-3">
-      <p class="text-xs text-[var(--color-teks-lembut)]">
-        Catat barang rusak atau kedaluwarsa lewat Koreksi stok di halaman produk. Koreksi lama dan edit massal tercatat tanpa alasan.
-      </p>
+      <InfoTip>Catat barang rusak atau kedaluwarsa lewat Koreksi stok di halaman produk. Koreksi lama dan edit massal tercatat tanpa alasan.</InfoTip>
       <Paginasi ringkas halaman={halamanKurang} halamanTerakhir={kurangTerakhir} tautan={(ke) => tautanHalaman('hal_kurang', ke, 'pengurangan')} />
     </div>
   </section>
