@@ -58,7 +58,7 @@ const butir = laporan.granularity;
 
 <AppShell judul="Laporan · Uang Masuk" user={user}>
   <TabLaporan slot="subnav" saringan={saringan} />
-  <SaringanPeriode saringan={saringan} />
+  <SaringanPeriode slot="aksi-judul" saringan={saringan} />
 
   <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     {SUMBER.map((s) => {

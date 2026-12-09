@@ -53,7 +53,7 @@ function marjin(laba: number, omzet: number): string {
 <AppShell judul="Laporan · Produk" user={user}>
   <TabLaporan slot="subnav" saringan={saringan} />
 
-  <SaringanPeriode saringan={saringan} aktifTambahan={urut !== 'profit' ? 1 : 0}>
+  <SaringanPeriode slot="aksi-judul" saringan={saringan} aktifTambahan={urut !== 'profit' ? 1 : 0}>
     <div class="md:!min-w-40">
       <label class="label" for="urut">Urutkan</label>
       <select class="kolom kolom-pil" id="urut" name="urut">

@@ -105,7 +105,7 @@ const dicetak = waktu(new Date().toISOString());
 
 <AppShell judul="Laporan · Laba Rugi" user={user}>
   <TabLaporan slot="subnav" saringan={saringan} />
-  <SaringanPeriode saringan={saringan} />
+  <SaringanPeriode slot="aksi-judul" saringan={saringan} />
 
   {
     kini.items_without_cost > 0 && (

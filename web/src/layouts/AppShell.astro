@@ -264,7 +264,7 @@ const subnav = Astro.slots.has('subnav') ? await Astro.slots.render('subnav') : 
                 <details class="group relative" data-lonceng>
                   {/* `<details>` agar lonceng terbuka tanpa JS; skrip di bawah hanya menutupnya saat klik di luar atau Escape. */}
                   <summary
-                    class="tombol-ikon relative cursor-pointer list-none bg-white group-open:bg-tinta"
+                    class="tombol-ikon relative cursor-pointer list-none bg-white group-open:bg-tinta [&::-webkit-details-marker]:hidden"
                     aria-label={notifikasi.length > 0 ? `Notifikasi, ${notifikasi.length} peringatan` : 'Notifikasi, tidak ada peringatan'}
                     title="Notifikasi"
                   >
@@ -320,7 +320,10 @@ const subnav = Astro.slots.has('subnav') ? await Astro.slots.render('subnav') : 
             {subnav && <div class="mb-4 lg:hidden" set:html={subnav} />}
             <div class:list={[!judulTersembunyi && 'mb-5 md:mb-6']}>
               <slot name="remah" />
-              <h1 class={judulTersembunyi ? 'sr-only' : 'text-2xl font-semibold tracking-tight md:text-3xl'}>{judul}</h1>
+              <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <h1 class={judulTersembunyi ? 'sr-only' : 'text-2xl font-semibold tracking-tight md:text-3xl'}>{judul}</h1>
+                <slot name="aksi-judul" />
+              </div>
             </div>
             <slot />
           </main>

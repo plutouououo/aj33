@@ -54,7 +54,7 @@ function tautanHalaman(ke: number): string {
 <AppShell judul="Laporan · Penjualan" user={user}>
   <TabLaporan slot="subnav" saringan={saringan} />
 
-  <SaringanPeriode saringan={saringan} metodeJenis>
+  <SaringanPeriode slot="aksi-judul" saringan={saringan} metodeJenis>
     {/* Kata cari ikut terkirim saat saringan diganti, supaya mengganti periode tak diam-diam menghapus pencarian. */}
     {cari && <input type="hidden" name="cari" value={cari} />}
     <a slot="aksi" class="tombol-utama whitespace-nowrap" href={tautanEkspor} download>↓ Ekspor CSV</a>

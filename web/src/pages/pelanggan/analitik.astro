@@ -72,7 +72,7 @@ const IKON = {
 <AppShell judul="Pelanggan · Analitik" user={user}>
   <TabPelanggan slot="subnav" kueri={kueriTab} />
 
-  <SaringanPeriode saringan={saringan} aktifTambahan={kanal ? 1 : 0}>
+  <SaringanPeriode slot="aksi-judul" saringan={saringan} aktifTambahan={kanal ? 1 : 0}>
     <div>
       <label class="label" for="kanal">Kanal</label>
       <select class="kolom kolom-pil" id="kanal" name="kanal">

@@ -104,7 +104,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
 <AppShell judul="Laporan · Ringkasan" user={user}>
   <TabLaporan slot="subnav" saringan={saringan} />
 
-  <SaringanPeriode saringan={saringan} metodeJenis>
+  <SaringanPeriode slot="aksi-judul" saringan={saringan} metodeJenis>
     {tautanSheet && (
       <a slot="aksi" class="tombol-utama whitespace-nowrap" href={tautanSheet} target="_blank" rel="noopener">
         Laporan Harian ↗
