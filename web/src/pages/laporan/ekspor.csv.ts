@@ -4,6 +4,7 @@ import { api, ApiRequestError, type SalesReport } from '../../lib/api';
 import {
   bacaCari,
   bacaSaringan,
+  labelRentang,
   kueriApi,
   labelJenis,
   labelMetode,
@@ -52,7 +53,7 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
 
   const isi = [
     baris(['Laporan Penjualan Toko Ayam Aneka Jaya 33']),
-    baris(['Periode', labelPeriode(saringan)]),
+    baris(['Periode', labelRentang(saringan) ? `${labelPeriode(saringan)} (${labelRentang(saringan)})` : labelPeriode(saringan)]),
     baris(['Metode bayar', saringan.metode ? labelMetode(saringan.metode) : 'Semua']),
     baris(['Jenis pembeli', saringan.jenis ? labelJenis(saringan.jenis) : 'Semua']),
     // Ringkasan di bawah selalu seluruh periode; pencarian hanya menyaring daftar transaksi.

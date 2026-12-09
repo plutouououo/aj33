@@ -1,5 +1,8 @@
 /** Saringan laporan penjualan, dibaca sama persis oleh halaman laporan dan ekspor agar "Ekspor" tak mengunduh periode berbeda dari yang terlihat. */
 
+import { hariIni } from './format';
+
+/** Periode yang dikenal backend apa adanya, sekaligus satu-satunya pilihan Produk Terlaris karena `top_period` hanya menerima ini. */
 export const PERIODE = [
   { nilai: 'today', label: 'Hari Ini' },
   { nilai: 'week', label: 'Minggu Ini' },
@@ -7,6 +10,19 @@ export const PERIODE = [
   { nilai: 'year', label: 'Tahun Ini' },
   { nilai: 'all', label: 'Seluruh Waktu' },
 ] as const;
+
+/** Periode yang tak dikenal backend, dikirim sebagai `from`/`to` hasil `rentangPeriode`. */
+const PERIODE_WEB = [
+  { nilai: 'yesterday', label: 'Kemarin' },
+  { nilai: 'last_7_days', label: '7 Hari Terakhir' },
+  { nilai: 'last_month', label: 'Bulan Lalu' },
+] as const;
+
+const SEMUA_PERIODE = [...PERIODE, ...PERIODE_WEB];
+
+export const PIL_PERIODE = ['today', 'yesterday', 'last_7_days', 'month', 'last_month', 'year', 'all'].map(
+  (nilai) => SEMUA_PERIODE.find((p) => p.nilai === nilai)!,
+);
 
 export const METODE = [
   { nilai: 'cash', label: 'Tunai' },
@@ -65,7 +81,7 @@ export function bacaSaringan(url: URL): Saringan {
   // Tanggal yang terisi menang atas pilihan periode, supaya form tanpa JavaScript tak diam-diam mengabaikannya.
   const tanggal = Boolean(dari || sampai);
   return {
-    periode: tanggal ? PERIODE_TANGGAL : sah(p.get('periode'), PERIODE) || PERIODE_BAKU,
+    periode: tanggal ? PERIODE_TANGGAL : sah(p.get('periode'), SEMUA_PERIODE) || PERIODE_BAKU,
     dari,
     sampai,
     metode: sah(p.get('metode'), METODE),
@@ -97,7 +113,12 @@ export interface Jendela {
 /** Hanya rentang waktu saringan sebagai query backend (`period` atau `from`/`to`), untuk laporan yang tak mengenal metode bayar dan jenis pembeli seperti laba rugi dan beban. */
 export function kueriPeriodeApi(s: Saringan): URLSearchParams {
   const q = new URLSearchParams();
-  if (s.periode === PERIODE_TANGGAL) {
+  // Periode bawaan backend tetap dikirim sebagai `period` supaya pembandingnya (periode penuh sebelumnya) tidak berubah.
+  const web = PERIODE_WEB.some((p) => p.nilai === s.periode) ? rentangPeriode(s.periode) : null;
+  if (web) {
+    q.set('from', web.dari);
+    q.set('to', web.sampai);
+  } else if (s.periode === PERIODE_TANGGAL) {
     if (s.dari) q.set('from', s.dari);
     if (s.sampai) q.set('to', s.sampai);
   } else {
@@ -169,14 +190,78 @@ function labelTanggal(nilai: string): string {
 
 /** Nama rentang untuk judul kartu dan CSV: label periode, atau tanggal pilihan. */
 export function labelPeriode(s: Saringan): string {
-  if (s.periode !== PERIODE_TANGGAL) return PERIODE.find((p) => p.nilai === s.periode)?.label ?? s.periode;
+  if (s.periode !== PERIODE_TANGGAL) return SEMUA_PERIODE.find((p) => p.nilai === s.periode)?.label ?? s.periode;
   if (s.dari && s.sampai) return s.dari === s.sampai ? labelTanggal(s.dari) : `${labelTanggal(s.dari)} – ${labelTanggal(s.sampai)}`;
   return s.dari ? `Sejak ${labelTanggal(s.dari)}` : `Sampai ${labelTanggal(s.sampai)}`;
 }
 
 /** Potongan nama berkas CSV untuk rentang ini. */
 export function kodePeriode(s: Saringan): string {
+  const web = PERIODE_WEB.some((p) => p.nilai === s.periode) ? rentangPeriode(s.periode) : null;
+  if (web) return `${web.dari}_${web.sampai}`;
   return s.periode === PERIODE_TANGGAL ? `${s.dari || 'awal'}_${s.sampai || 'kini'}` : s.periode;
+}
+
+function geserHari(tanggal: string, hari: number): string {
+  const d = new Date(`${tanggal}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + hari);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Tanggal nyata periode pada zona toko (pekan mulai Senin seperti di backend); `null` untuk Seluruh Waktu dan tanggal pilihan. */
+export function rentangPeriode(periode: string, hari = hariIni()): { dari: string; sampai: string } | null {
+  const awalBulan = `${hari.slice(0, 7)}-01`;
+  switch (periode) {
+    case 'today':
+      return { dari: hari, sampai: hari };
+    case 'yesterday': {
+      const kemarin = geserHari(hari, -1);
+      return { dari: kemarin, sampai: kemarin };
+    }
+    case 'week':
+      return { dari: geserHari(hari, -((new Date(`${hari}T00:00:00Z`).getUTCDay() + 6) % 7)), sampai: hari };
+    case 'last_7_days':
+      return { dari: geserHari(hari, -6), sampai: hari };
+    case 'month':
+      return { dari: awalBulan, sampai: hari };
+    case 'last_month': {
+      const akhir = geserHari(awalBulan, -1);
+      return { dari: `${akhir.slice(0, 7)}-01`, sampai: akhir };
+    }
+    case 'year':
+      return { dari: `${hari.slice(0, 4)}-01-01`, sampai: hari };
+    default:
+      return null;
+  }
+}
+
+export function labelRentang(s: Saringan): string {
+  const r = rentangPeriode(s.periode);
+  return r ? labelPeriode({ ...s, periode: PERIODE_TANGGAL, ...r }) : '';
+}
+
+/** Periode yang memuat hari ini belum selesai, jadi angkanya wajar lebih kecil daripada pembandingnya. */
+export function periodeBerjalan(s: Saringan): boolean {
+  return ['today', 'week', 'last_7_days', 'month', 'year'].includes(s.periode);
+}
+
+// Nomor halaman dan sisa aksi dibuang saat saringan berganti, supaya hasil baru mulai dari halaman 1.
+const BUKAN_SARINGAN = ['halaman', 'hal_terlaris', 'hal_beli', 'hal_kurang', 'ubah', 'pesan'];
+
+/** Tautan halaman ini dengan sebagian saringan diganti (`null` berarti dihapus); saringan khusus halaman tetap terbawa. */
+export function tautanSaringan(url: URL, ganti: Record<string, string | null>): string {
+  const q = new URLSearchParams(url.searchParams);
+  for (const k of BUKAN_SARINGAN) q.delete(k);
+  for (const [k, v] of Object.entries(ganti)) {
+    if (v === null) q.delete(k);
+    else q.set(k, v);
+  }
+  const s = q.toString();
+  return s ? `${url.pathname}?${s}` : url.pathname;
+}
+
+export function tautanPeriode(url: URL, nilai: string): string {
+  return tautanSaringan(url, { periode: nilai === PERIODE_BAKU ? null : nilai, dari: null, sampai: null });
 }
 
 export function labelMetode(nilai: string): string {

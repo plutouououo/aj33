@@ -360,14 +360,21 @@ ponsel cukup diberi `max-md:hidden`. Dipakai di `/laporan` dan `/tiket`.
 berjajar dua: kartu pertama (dan terakhir bila ganjil) selebar penuh, sisanya
 padat tanpa `.kartu-angka-bantu` (kecuali yang berisi tautan).
 
-**Saringan jadi tombol di ponsel.** Bungkus bilah saringan dengan checkbox
-`peer sr-only` + `<label>` bergaya `.tombol-halus` (hanya `md:hidden`); form
-saringannya `hidden peer-checked:grid md:grid`. Tanpa JS, sama dengan laci
-menu ponsel. Semua tab `/laporan` memakai satu komponen untuk ini,
-`components/SaringanPeriode.astro`: di layar lebar isiannya satu baris (kolom
-tumbuh sama rata, baru membungkus bila layar terlalu sempit), `metodeJenis`
-menambah metode bayar dan jenis pembeli, slot `aksi` untuk tombol di samping
-Terapkan dan slot `aksi-ponsel` untuk tombol di samping Filter.
+**Saringan laporan.** Semua tab `/laporan` (dan analitik pelanggan) memakai
+`components/SaringanPeriode.astro`, tersusun tiga lapis:
+
+1. Pil periode sekali ketuk berupa tautan (`.pil-aktif`/`.pil-diam`,
+   `aria-current`); membungkus ke baris baru agar pil aktif selalu terlihat.
+2. Ringkasan: tanggal nyata periode aktif, chip bertanda × untuk tanggal
+   pilihan, metode bayar, dan jenis pembeli, serta tautan Reset.
+3. Form GET untuk tanggal pilihan dan saringan lain. Di ponsel tersembunyi di
+   balik `<label>` ke checkbox `peer sr-only`, jadi jalan tanpa JS; lencananya
+   hanya menghitung isi panel.
+
+`metodeJenis` menambah metode bayar dan jenis pembeli, slot `aksi` untuk tombol
+di samping Terapkan, slot `aksi-ponsel` untuk tombol di samping Filter. Kemarin,
+7 Hari Terakhir, dan Bulan Lalu dihitung di web lalu dikirim sebagai
+`from`/`to`; `top_periode` hanya menerima nilai `PERIODE`.
 
 Urutan kolom untuk daftar apa pun: **pengenal → nama → atribut → angka →
 status → aksi**. Kolom angka pakai `.sel-angka`.

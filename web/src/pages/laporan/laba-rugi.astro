@@ -9,6 +9,7 @@ import {
   ALASAN_KOREKSI,
   PERIODE_TANGGAL,
   bacaSaringan,
+  periodeBerjalan,
   kueriPeriodeApi,
   kueriPeriodeHalaman,
   labelPeriode,
@@ -26,8 +27,8 @@ const labelLalu =
   laporan.previous_from && laporan.previous_to
     ? labelPeriode({ ...saringan, periode: PERIODE_TANGGAL, dari: laporan.previous_from, sampai: laporan.previous_to })
     : '';
-// Periode baku (Bulan Ini, dst.) berjalan sampai hari ini sedangkan pembandingnya penuh, jadi selisihnya wajar besar di awal periode.
-const masihBerjalan = lalu !== null && saringan.periode !== PERIODE_TANGGAL;
+// Periode berjalan dibandingkan dengan periode penuh, jadi selisihnya wajar besar di awal periode.
+const masihBerjalan = lalu !== null && periodeBerjalan(saringan);
 
 const ALASAN_RUGI = ALASAN_KOREKSI.filter((a) => a.nilai !== 'salah_catat');
 const adaRugi = kini.stock_loss_total !== 0 || (lalu?.stock_loss_total ?? 0) !== 0;

@@ -1,7 +1,7 @@
 //! Query agregat laporan: hanya transaksi `completed`; omzet = `subtotal - discount_amount` (bukan `total_amount`); `profit` mengurangi `platform_fees` Shopee dari kolom tersimpan (migrasi 0017/0018).
 
 use crate::error::AppResult;
-use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Datelike, Duration, FixedOffset, Months, NaiveDate, NaiveDateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Serialize;
 use sqlx::PgPool;
@@ -79,7 +79,7 @@ impl SalesFilter {
         self.rentang.jendela()
     }
 
-    /// Saringan yang sama untuk rentang pembanding tepat sebelumnya; `None` bila tak ada pembanding (seluruh waktu, atau tanggal pilihan yang salah satu sisinya kosong).
+    /// Saringan yang sama untuk rentang pembanding tepat sebelumnya (bulan kalender utuh dibanding bulan utuh); `None` bila tak ada pembanding (seluruh waktu, atau tanggal pilihan yang salah satu sisinya kosong).
     pub fn sebelumnya(&self) -> Option<Self> {
         let (dari, sampai) = match &self.rentang {
             Rentang::Semua => return None,
@@ -97,8 +97,15 @@ impl SalesFilter {
                 dari: Some(dari),
                 sampai: Some(sampai),
             } => {
-                let panjang = (*sampai - *dari).num_days() + 1;
-                (*dari - Duration::days(panjang), dari.pred_opt()?)
+                let awal = if dari.day() == 1 && sampai.succ_opt()?.day() == 1 {
+                    let bulan = (sampai.year() - dari.year()) * 12 + sampai.month() as i32
+                        - dari.month() as i32
+                        + 1;
+                    dari.checked_sub_months(Months::new(u32::try_from(bulan).ok()?))?
+                } else {
+                    *dari - Duration::days((*sampai - *dari).num_days() + 1)
+                };
+                (awal, dari.pred_opt()?)
             }
             Rentang::Tanggal { .. } => return None,
         };
@@ -2139,5 +2146,33 @@ mod tests {
             ..SalesFilter::default()
         };
         assert!(terbuka.sebelumnya().is_none());
+    }
+
+    #[test]
+    fn pembanding_bulan_kalender_utuh_adalah_bulan_utuh_sebelumnya() {
+        let pembanding = |dari, sampai| {
+            SalesFilter {
+                rentang: Rentang::Tanggal {
+                    dari: Some(dari),
+                    sampai: Some(sampai),
+                },
+                ..SalesFilter::default()
+            }
+            .sebelumnya()
+            .unwrap()
+            .jendela()
+        };
+        assert_eq!(
+            pembanding(tgl(2026, 11, 1), tgl(2026, 11, 30)),
+            (Some(tgl(2026, 10, 1)), Some(tgl(2026, 10, 31)))
+        );
+        assert_eq!(
+            pembanding(tgl(2027, 3, 1), tgl(2027, 3, 31)),
+            (Some(tgl(2027, 2, 1)), Some(tgl(2027, 2, 28)))
+        );
+        assert_eq!(
+            pembanding(tgl(2026, 1, 1), tgl(2026, 3, 31)),
+            (Some(tgl(2025, 10, 1)), Some(tgl(2025, 12, 31)))
+        );
     }
 }

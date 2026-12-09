@@ -9,7 +9,6 @@ import { hitungTren, kg, labelTren, rupiah } from '../../lib/format';
 import GrafikArea from '../../components/GrafikArea.astro';
 import {
   PERIODE,
-  PERIODE_TANGGAL,
   bacaSaringan,
   butirBerjalan,
   kueriApi,
@@ -136,7 +135,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
       <span class="kartu-angka-label">Omzet Barang</span>
       <span class="kartu-angka-nilai">{rupiah(summary.revenue)}</span>
       <span class="kartu-angka-bantu">
-        {labelPeriode(saringan)} · ongkir {rupiah(summary.shipping)} di luar angka ini{summary.shipping_subsidy > 0 && ` · ongkir ditanggung toko ${rupiah(summary.shipping_subsidy)} masuk beban`}
+        {labelPeriode(saringan)}
       </span>
     </div>
 
@@ -283,7 +282,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
     <section class="kartu">
       <h2 class="mb-1 text-base font-bold">Laba per Kanal</h2>
       <p class="mb-5 text-xs text-[var(--color-teks-lembut)]">
-        {labelPeriode(saringan)} · sebelum beban toko
+        {labelPeriode(saringan)}
       </p>
 
       <ul class="space-y-4">
@@ -475,14 +474,7 @@ const marjin = summary.revenue > 0 ? ((summary.revenue - summary.cogs) / summary
       <form method="GET" class="flex items-center gap-2" action="#produk-terlaris">
         {saringan.metode && <input type="hidden" name="metode" value={saringan.metode} />}
         {saringan.jenis && <input type="hidden" name="jenis" value={saringan.jenis} />}
-        {saringan.periode === PERIODE_TANGGAL ? (
-          <>
-            {saringan.dari && <input type="hidden" name="dari" value={saringan.dari} />}
-            {saringan.sampai && <input type="hidden" name="sampai" value={saringan.sampai} />}
-          </>
-        ) : (
-          saringan.periode !== 'month' && <input type="hidden" name="periode" value={saringan.periode} />
-        )}
+        {[...kueriPeriodeHalaman(saringan)].map(([nama, nilai]) => <input type="hidden" name={nama} value={nilai} />)}
         <select class="kolom kolom-pil !py-2 !text-xs" name="top_periode" aria-label="Periode Produk Terlaris">
           <option value="" selected={!saringan.top_periode}>
             Ikut saringan di atas

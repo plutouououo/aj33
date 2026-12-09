@@ -6,9 +6,9 @@ import TabLaporan from '../../components/TabLaporan.astro';
 import { api, type SalesList } from '../../lib/api';
 import { rupiah, waktu } from '../../lib/format';
 import {
-  PERIODE_TANGGAL,
   bacaCari,
   bacaSaringan,
+  kueriPeriodeHalaman,
   kueriApi,
   kueriHalaman,
   labelJenis,
@@ -74,14 +74,7 @@ function tautanHalaman(ke: number): string {
       <form method="GET" role="search" class="flex w-full items-center gap-2 sm:w-auto" action="#daftar-penjualan">
         {saringan.metode && <input type="hidden" name="metode" value={saringan.metode} />}
         {saringan.jenis && <input type="hidden" name="jenis" value={saringan.jenis} />}
-        {saringan.periode === PERIODE_TANGGAL ? (
-          <>
-            {saringan.dari && <input type="hidden" name="dari" value={saringan.dari} />}
-            {saringan.sampai && <input type="hidden" name="sampai" value={saringan.sampai} />}
-          </>
-        ) : (
-          saringan.periode !== 'month' && <input type="hidden" name="periode" value={saringan.periode} />
-        )}
+        {[...kueriPeriodeHalaman(saringan)].map(([nama, nilai]) => <input type="hidden" name={nama} value={nilai} />)}
         <label class="sr-only" for="cari">Cari penjualan</label>
         <input
           class="kolom kolom-pil !py-2 sm:w-72"
