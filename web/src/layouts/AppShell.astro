@@ -81,32 +81,33 @@ const peringatanToko =
 
 /** Isi lonceng: kondisi data toko yang perlu dibereskan, masing-masing bertautan ke halaman perbaikannya. */
 const notifikasi = [
-  peringatanToko && peringatanToko.low_stock_count > 0
-    ? {
-        href: '/produk?tab=menipis',
-        judul: `${peringatanToko.low_stock_count} produk stoknya menipis`,
-        isi: 'Stok di bawah ambang yang ditetapkan. Cek dan restock.',
-      }
-    : null,
   peringatanToko && peringatanToko.out_of_stock_count > 0
     ? {
         href: '/produk?tab=habis',
         judul: `${peringatanToko.out_of_stock_count} produk stoknya habis`,
-        isi: 'Tidak bisa dijual sampai stoknya ditambah.',
+        isi: 'Tidak bisa dijual sebelum ditambah.',
+        genting: true,
+      }
+    : null,
+  peringatanToko && peringatanToko.low_stock_count > 0
+    ? {
+        href: '/produk?tab=menipis',
+        judul: `${peringatanToko.low_stock_count} produk stoknya menipis`,
+        isi: 'Di bawah ambang, perlu restock.',
       }
     : null,
   peringatanToko && peringatanToko.packs_without_size > 0
     ? {
         href: '/produk',
         judul: `${peringatanToko.packs_without_size} pack belum punya ukuran`,
-        isi: 'Tidak ikut total stok dalam kg. Isi ukuran (kg per pack) di halaman produk.',
+        isi: 'Belum ikut total stok dalam kg.',
       }
     : null,
   peringatanToko && peringatanToko.batches_without_cost > 0
     ? {
         href: '/produk',
         judul: `${peringatanToko.batches_without_cost} batch belum punya harga beli`,
-        isi: 'Nilai stok dan harga pokok jadi terlalu kecil. Isi harga beli batch di halaman produk.',
+        isi: 'Nilai stok dan harga pokok terlalu kecil.',
       }
     : null,
 ].filter((n) => n !== null);
@@ -260,10 +261,10 @@ const subnav = Astro.slots.has('subnav') ? await Astro.slots.render('subnav') : 
 
             <div class="ml-auto flex shrink-0 items-center gap-2">
               {bolehLonceng && (
-                <details class="relative" data-lonceng>
+                <details class="group relative" data-lonceng>
                   {/* `<details>` agar lonceng terbuka tanpa JS; skrip di bawah hanya menutupnya saat klik di luar atau Escape. */}
                   <summary
-                    class="tombol-ikon relative cursor-pointer list-none bg-white"
+                    class="tombol-ikon relative cursor-pointer list-none bg-white group-open:bg-tinta"
                     aria-label={notifikasi.length > 0 ? `Notifikasi, ${notifikasi.length} peringatan` : 'Notifikasi, tidak ada peringatan'}
                     title="Notifikasi"
                   >
@@ -272,24 +273,27 @@ const subnav = Astro.slots.has('subnav') ? await Astro.slots.render('subnav') : 
                     </svg>
                     {notifikasi.length > 0 && <span class="lencana-menu" aria-hidden="true">{notifikasi.length}</span>}
                   </summary>
-                  <div class="fixed inset-x-4 top-[calc(var(--tinggi-topbar)-0.25rem)] z-30 rounded-kartu bg-white p-4 shadow-apung md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-96">
-                    <p class="mb-3 px-1 text-sm font-bold">Notifikasi</p>
+                  <div class="fixed inset-x-4 top-[calc(var(--tinggi-topbar)-0.25rem)] z-30 overflow-hidden rounded-kartu bg-white shadow-apung md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-96">
+                    <p class="border-b border-[var(--color-garis-lembut)] px-5 py-4 text-sm font-bold">Notifikasi</p>
                     {notifikasi.length === 0 ? (
-                      <p class="px-1 py-6 text-center text-sm text-[var(--color-teks-lembut)]">Tidak ada peringatan. Data toko lengkap.</p>
+                      <p class="px-5 py-8 text-center text-sm text-[var(--color-teks-lembut)]">Tidak ada peringatan. Data toko lengkap.</p>
                     ) : (
-                      <ul class="daftar-ceruk m-0 list-none p-0">
+                      <ul class="m-0 list-none divide-y divide-[var(--color-garis-lembut)] p-0">
                         {notifikasi.map((n) => (
                           <li>
-                            <a href={n.href} class="baris-ceruk items-start transition-colors hover:bg-[var(--color-ceruk-tekan)]">
-                              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-kuning-100 text-kuning-700" aria-hidden="true">
+                            <a href={n.href} class="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--color-ceruk)] focus-visible:-outline-offset-2">
+                              <span class:list={['grid h-9 w-9 shrink-0 place-items-center rounded-full', n.genting ? 'bg-red-100 text-red-700' : 'bg-kuning-100 text-kuning-700']} aria-hidden="true">
                                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                   <path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                                 </svg>
                               </span>
-                              <span class="min-w-0">
+                              <span class="min-w-0 flex-1">
                                 <span class="block text-sm font-semibold">{n.judul}</span>
                                 <span class="block text-xs text-[var(--color-teks-lembut)]">{n.isi}</span>
                               </span>
+                              <svg class="h-4 w-4 shrink-0 text-[var(--color-teks-lembut)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9 6l6 6-6 6" />
+                              </svg>
                             </a>
                           </li>
                         ))}

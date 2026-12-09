@@ -207,10 +207,10 @@ Aksi utama di bilah bawah dibuat selebar penuh di layar sempit (`flex-1`,
 
 ### Grafik
 
-- **`components/GrafikArea.astro`** — grafik area halus (omzet gelap `teks`, laba
+- **`components/GrafikArea.astro`** — grafik area halus (omzet hijau `lime-800`, laba
   kotor oranye-600) seperti referensi. `d3-shape`/`d3-scale` hanya menghitung
   path SVG di server, jadi grafik tampil tanpa JS; titik, garis bantu, dan
-  tooltip hitam muncul lewat CSS `:hover`, dan tiap titik membawa teks
+  tooltip tinta muncul lewat CSS `:hover`, dan tiap titik membawa teks
   `sr-only`. Prop `berjalan` mengarsir ruas terakhir dan membuat garisnya
   putus-putus untuk butir yang belum selesai (`butirBerjalan` di
   `lib/laporan.ts`), supaya hari ini tidak terbaca sebagai penurunan. Dipakai
