@@ -305,7 +305,7 @@ const bagianVarian = !!produk && !produk.parent_id && (punyaVarian || produk.sto
 const BAGIAN = [
   { id: 'data', judul: 'Data Produk' },
   ...(bagianVarian ? [{ id: 'varian', judul: 'Varian' }] : []),
-  { id: 'batch', judul: 'Batch & Stok' },
+  ...(punyaVarian ? [] : [{ id: 'batch', judul: 'Batch & Stok' }]),
   { id: 'hapus', judul: 'Hapus' },
 ];
 
@@ -816,209 +816,202 @@ const DEKAT_KEDALUWARSA = 30;
           )}
 
           {/* Bagian: Batch & stok */}
+          {!punyaVarian && (
           <section id="batch" class="kartu sasaran-bagian" aria-labelledby="j-batch">
             <h2 id="j-batch" class="mb-4 font-semibold">Batch & Stok</h2>
             <p class="mb-3 text-sm"><a class="text-oranye-700 underline" href={`/produk/${produk.id}/riwayat`}>Lihat riwayat perubahan stok</a></p>
 
-            {punyaVarian ? (
-              <p class="text-sm text-[var(--color-teks-lembut)]">
-                Produk ini punya varian, jadi barang masuk dicatat di masing-masing varian — di
-                situlah stoknya berada.
-              </p>
-            ) : (
-              <Fragment>
-                <div class="kartu-rapat mb-3 overflow-x-auto">
-                  <table class="tabel tabel-kartu">
-                    <thead>
+            <div class="kartu-rapat mb-3 overflow-x-auto">
+              <table class="tabel tabel-kartu">
+                <thead>
+                  <tr>
+                    <th>No. Batch</th>
+                    <th class="text-right">Masuk</th>
+                    <th class="text-right">Sisa</th>
+                    <th class="text-right">Harga beli</th>
+                    <th>Kedaluwarsa</th>
+                    <th>Lokasi</th>
+                    <th>Diterima</th>
+                    <th class="text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {produk.batches.map((b) => {
+                    // Batch yang sudah habis tak disorot merah karena tak ada barang yang bisa kedaluwarsa.
+                    const dekat =
+                      b.remaining_qty > 0 &&
+                      b.expiry_date !== null &&
+                      DEKAT_KEDALUWARSA >= sisaHari(b.expiry_date);
+                    // Satu form untuk seluruh keterangan kiriman agar tak ada yang mengira koreksi lain ikut tersimpan; kolom menunjuk form lewat `form=` karena `<form>` tak boleh anak `<tr>`; jumlah masuk tak ikut.
+                    const borang = `batch-${b.id}`;
+                    return (
                       <tr>
-                        <th>No. Batch</th>
-                        <th class="text-right">Masuk</th>
-                        <th class="text-right">Sisa</th>
-                        <th class="text-right">Harga beli</th>
-                        <th>Kedaluwarsa</th>
-                        <th>Lokasi</th>
-                        <th>Diterima</th>
-                        <th class="text-right">Aksi</th>
+                        <td class="font-mono" data-judul>
+                          {b.batch_number ?? '—'}
+                          <form method="POST" id={borang}>
+                            <input type="hidden" name="aksi" value="ubah-batch" />
+                            <input type="hidden" name="batch_id" value={b.id} />
+                          </form>
+                        </td>
+                        <td class="sel-angka text-[var(--color-teks-lembut)]" data-label="Masuk">{b.quantity}</td>
+                        {/* Sisa nol berarti batch habis keluar; barisnya tetap tampil sebagai riwayat kiriman. */}
+                        <td class="sel-angka" data-label="Sisa">
+                          {b.remaining_qty === 0 ? (
+                            <span class="text-[var(--color-teks-samar)]">habis</span>
+                          ) : (
+                            <span class="font-semibold">{b.remaining_qty}</span>
+                          )}
+                        </td>
+                        {/* Batch lama sebelum kolom harga beli ada tak punya harga, dan tanpa jalan ini laporan laba menghitungnya nol selamanya. */}
+                        <td class="text-right" data-label="Harga beli">
+                          <label class="sr-only" for={`hb_${b.id}`}>
+                            Harga beli batch {b.batch_number ?? ''}
+                          </label>
+                          <input
+                            class="kolom w-28 min-w-0 text-right"
+                            id={`hb_${b.id}`}
+                            form={borang}
+                            name="purchase_price"
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={b.purchase_price ?? ''}
+                            placeholder="—"
+                          />
+                        </td>
+                        {/* Tanggal kedaluwarsa menentukan urutan FEFO dan peringatan merah di daftar; dikosongkan berarti barangnya tak punya kedaluwarsa. */}
+                        <td class="max-md:flex-wrap" data-label="Kedaluwarsa">
+                          <label class="sr-only" for={`exp_${b.id}`}>
+                            Kedaluwarsa batch {b.batch_number ?? ''}
+                          </label>
+                          <input
+                            class:list={[
+                              'kolom w-40 max-md:ml-auto',
+                              dekat ? 'font-semibold text-red-600' : '',
+                            ]}
+                            id={`exp_${b.id}`}
+                            form={borang}
+                            name="expiry_date"
+                            type="date"
+                            value={b.expiry_date ?? ''}
+                          />
+                        </td>
+                        {/* Lokasi harus bisa dikoreksi karena barang dipindah antar rak, dan lokasi usang menyesatkan pengepak. */}
+                        <td data-label="Lokasi">
+                          <label class="sr-only" for={`lok_${b.id}`}>
+                            Lokasi batch {b.batch_number ?? ''}
+                          </label>
+                          <input
+                            class="kolom w-36 min-w-0"
+                            id={`lok_${b.id}`}
+                            form={borang}
+                            name="storage_location"
+                            value={b.storage_location ?? ''}
+                            placeholder="mis. Rak A3"
+                          />
+                        </td>
+                        <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]" data-label="Diterima">
+                          {waktu(b.received_at)}
+                        </td>
+                        <td class="whitespace-nowrap text-right">
+                          <button class="aksi-baris" type="submit" form={borang}>
+                            Simpan
+                          </button>
+                          <form method="POST" class="inline">
+                            <input type="hidden" name="aksi" value="hapus-batch" />
+                            <input type="hidden" name="batch_id" value={b.id} />
+                            <button class="aksi-baris text-red-600" type="submit">
+                              Batalkan
+                            </button>
+                          </form>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {produk.batches.map((b) => {
-                        // Batch yang sudah habis tak disorot merah karena tak ada barang yang bisa kedaluwarsa.
-                        const dekat =
-                          b.remaining_qty > 0 &&
-                          b.expiry_date !== null &&
-                          DEKAT_KEDALUWARSA >= sisaHari(b.expiry_date);
-                        // Satu form untuk seluruh keterangan kiriman agar tak ada yang mengira koreksi lain ikut tersimpan; kolom menunjuk form lewat `form=` karena `<form>` tak boleh anak `<tr>`; jumlah masuk tak ikut.
-                        const borang = `batch-${b.id}`;
-                        return (
-                          <tr>
-                            <td class="font-mono" data-judul>
-                              {b.batch_number ?? '—'}
-                              <form method="POST" id={borang}>
-                                <input type="hidden" name="aksi" value="ubah-batch" />
-                                <input type="hidden" name="batch_id" value={b.id} />
-                              </form>
-                            </td>
-                            <td class="sel-angka text-[var(--color-teks-lembut)]" data-label="Masuk">{b.quantity}</td>
-                            {/* Sisa nol berarti batch habis keluar; barisnya tetap tampil sebagai riwayat kiriman. */}
-                            <td class="sel-angka" data-label="Sisa">
-                              {b.remaining_qty === 0 ? (
-                                <span class="text-[var(--color-teks-samar)]">habis</span>
-                              ) : (
-                                <span class="font-semibold">{b.remaining_qty}</span>
-                              )}
-                            </td>
-                            {/* Batch lama sebelum kolom harga beli ada tak punya harga, dan tanpa jalan ini laporan laba menghitungnya nol selamanya. */}
-                            <td class="text-right" data-label="Harga beli">
-                              <label class="sr-only" for={`hb_${b.id}`}>
-                                Harga beli batch {b.batch_number ?? ''}
-                              </label>
-                              <input
-                                class="kolom w-28 min-w-0 text-right"
-                                id={`hb_${b.id}`}
-                                form={borang}
-                                name="purchase_price"
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={b.purchase_price ?? ''}
-                                placeholder="—"
-                              />
-                            </td>
-                            {/* Tanggal kedaluwarsa menentukan urutan FEFO dan peringatan merah di daftar; dikosongkan berarti barangnya tak punya kedaluwarsa. */}
-                            <td class="max-md:flex-wrap" data-label="Kedaluwarsa">
-                              <label class="sr-only" for={`exp_${b.id}`}>
-                                Kedaluwarsa batch {b.batch_number ?? ''}
-                              </label>
-                              <input
-                                class:list={[
-                                  'kolom w-40 max-md:ml-auto',
-                                  dekat ? 'font-semibold text-red-600' : '',
-                                ]}
-                                id={`exp_${b.id}`}
-                                form={borang}
-                                name="expiry_date"
-                                type="date"
-                                value={b.expiry_date ?? ''}
-                              />
-                            </td>
-                            {/* Lokasi harus bisa dikoreksi karena barang dipindah antar rak, dan lokasi usang menyesatkan pengepak. */}
-                            <td data-label="Lokasi">
-                              <label class="sr-only" for={`lok_${b.id}`}>
-                                Lokasi batch {b.batch_number ?? ''}
-                              </label>
-                              <input
-                                class="kolom w-36 min-w-0"
-                                id={`lok_${b.id}`}
-                                form={borang}
-                                name="storage_location"
-                                value={b.storage_location ?? ''}
-                                placeholder="mis. Rak A3"
-                              />
-                            </td>
-                            <td class="whitespace-nowrap text-xs text-[var(--color-teks-lembut)]" data-label="Diterima">
-                              {waktu(b.received_at)}
-                            </td>
-                            <td class="whitespace-nowrap text-right">
-                              <button class="aksi-baris" type="submit" form={borang}>
-                                Simpan
-                              </button>
-                              <form method="POST" class="inline">
-                                <input type="hidden" name="aksi" value="hapus-batch" />
-                                <input type="hidden" name="batch_id" value={b.id} />
-                                <button class="aksi-baris text-red-600" type="submit">
-                                  Batalkan
-                                </button>
-                              </form>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {produk.batches.length === 0 && (
-                        <tr>
-                          <td colspan="8" class="py-8 text-center text-[var(--color-teks-lembut)]">
-                            Belum ada batch yang dicatat.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                    );
+                  })}
+                  {produk.batches.length === 0 && (
+                    <tr>
+                      <td colspan="8" class="py-8 text-center text-[var(--color-teks-lembut)]">
+                        Belum ada batch yang dicatat.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-                <form method="POST" class="borang-tegak mb-6">
-                  <input type="hidden" name="aksi" value="batch" />
-                  <input type="hidden" name="idempotency_key" value={kunciBatch} />
+            <form method="POST" class="borang-tegak mb-6">
+              <input type="hidden" name="aksi" value="batch" />
+              <input type="hidden" name="idempotency_key" value={kunciBatch} />
 
-                  <div class="isian isian-pendek">
-                    <label class="label" for="b_nomor">No. batch</label>
-                    <input class="kolom" id="b_nomor" name="batch_number" placeholder="opsional" />
-                  </div>
+              <div class="isian isian-pendek">
+                <label class="label" for="b_nomor">No. batch</label>
+                <input class="kolom" id="b_nomor" name="batch_number" placeholder="opsional" />
+              </div>
 
-                  <div class="isian isian-pendek">
-                    <label class="label" for="b_harga">Harga beli per batch (Rp)</label>
-                    <input
-                      class="kolom"
-                      id="b_harga"
-                      name="purchase_price"
-                      type="number"
-                      min="0"
-                      step="1"
-                      placeholder="opsional"
-                    />
-                  </div>
+              <div class="isian isian-pendek">
+                <label class="label" for="b_harga">Harga beli per batch (Rp)</label>
+                <input
+                  class="kolom"
+                  id="b_harga"
+                  name="purchase_price"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="opsional"
+                />
+              </div>
 
-                  <div class="isian isian-pendek">
-                    <label class="label" for="b_jumlah">Jumlah masuk</label>
-                    <input class="kolom" id="b_jumlah" name="quantity" type="number" min="1" required />
-                  </div>
+              <div class="isian isian-pendek">
+                <label class="label" for="b_jumlah">Jumlah masuk</label>
+                <input class="kolom" id="b_jumlah" name="quantity" type="number" min="1" required />
+              </div>
 
-                  <div class="isian isian-pendek">
-                    <label class="label" for="b_exp">Kedaluwarsa</label>
-                    <input class="kolom" id="b_exp" name="expiry_date" type="date" />
-                  </div>
+              <div class="isian isian-pendek">
+                <label class="label" for="b_exp">Kedaluwarsa</label>
+                <input class="kolom" id="b_exp" name="expiry_date" type="date" />
+              </div>
 
-                  <div class="isian">
-                    <label class="label" for="b_lokasi">Lokasi penyimpanan</label>
-                    <input class="kolom" id="b_lokasi" name="storage_location" placeholder="mis. Rak A3" />
-                  </div>
+              <div class="isian">
+                <label class="label" for="b_lokasi">Lokasi penyimpanan</label>
+                <input class="kolom" id="b_lokasi" name="storage_location" placeholder="mis. Rak A3" />
+              </div>
 
-                  <div class="isian">
-                    <button class="tombol-halus" type="submit">Catat batch</button>
-                  </div>
-                </form>
+              <div class="isian">
+                <button class="tombol-halus" type="submit">Catat batch</button>
+              </div>
+            </form>
 
-                <h3 class="mb-3 font-semibold">Koreksi stok</h3>
-                <form method="POST" class="borang-tegak">
-                  <input type="hidden" name="aksi" value="koreksi" />
-                  <input type="hidden" name="idempotency_key" value={kunciKoreksi} />
+            <h3 class="mb-3 font-semibold">Koreksi stok</h3>
+            <form method="POST" class="borang-tegak">
+              <input type="hidden" name="aksi" value="koreksi" />
+              <input type="hidden" name="idempotency_key" value={kunciKoreksi} />
 
-                  <div class="isian isian-pendek">
-                    <label class="label" for="koreksi">Selisih</label>
-                    <input class="kolom" id="koreksi" name="change_qty" type="number" step="1" required />
-                    <p class="isian isian-bantu">
-                    Untuk selisih opname atau barang rusak — positif menambah, negatif mengurangi.
-                  </p>
-                  </div>
+              <div class="isian isian-pendek">
+                <label class="label" for="koreksi">Selisih</label>
+                <input class="kolom" id="koreksi" name="change_qty" type="number" step="1" required />
+                <p class="isian isian-bantu">
+                Untuk selisih opname atau barang rusak — positif menambah, negatif mengurangi.
+              </p>
+              </div>
 
-                  <div class="isian isian-pendek">
-                    <label class="label" for="alasan-koreksi">Alasan pengurangan</label>
-                    <select class="kolom" id="alasan-koreksi" name="reason">
-                      <option value="">Pilih bila mengurangi</option>
-                      {ALASAN_KOREKSI.map((a) => <option value={a.nilai}>{a.label}</option>)}
-                    </select>
-                    <p class="isian isian-bantu">
-                      Rusak, kedaluwarsa, dan hilang dihitung sebagai kerugian stok di Laporan › Laba Rugi.
-                    </p>
-                  </div>
+              <div class="isian isian-pendek">
+                <label class="label" for="alasan-koreksi">Alasan pengurangan</label>
+                <select class="kolom" id="alasan-koreksi" name="reason">
+                  <option value="">Pilih bila mengurangi</option>
+                  {ALASAN_KOREKSI.map((a) => <option value={a.nilai}>{a.label}</option>)}
+                </select>
+                <p class="isian isian-bantu">
+                  Rusak, kedaluwarsa, dan hilang dihitung sebagai kerugian stok di Laporan › Laba Rugi.
+                </p>
+              </div>
 
 
-                  <div class="isian">
-                    <button class="tombol-halus" type="submit">Koreksi stok</button>
-                  </div>
-                </form>
-              </Fragment>
-            )}
+              <div class="isian">
+                <button class="tombol-halus" type="submit">Koreksi stok</button>
+              </div>
+            </form>
           </section>
+          )}
 
           {/* Bagian: Hapus */}
           <section id="hapus" class="kartu sasaran-bagian" aria-labelledby="j-hapus">
