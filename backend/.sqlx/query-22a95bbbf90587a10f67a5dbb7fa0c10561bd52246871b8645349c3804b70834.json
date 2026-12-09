@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT t.id, t.external_order_id, o.external_order_id AS order_ref, o.pickup_code,\n               pl.platform_name, o.sla_type, o.sla_deadline, t.status,\n               t.assigned_to_user_id, u.name AS \"assigned_to_name?\",\n               t.assigned_at, t.completed_at, t.notes\n        FROM tickets t\n        JOIN external_orders o ON o.id = t.external_order_id\n        JOIN platforms pl ON pl.id = o.platform_id\n        LEFT JOIN users u ON u.id = t.assigned_to_user_id\n        WHERE ($1::text IS NULL OR t.status = $1)\n          AND ($2::uuid IS NULL OR t.assigned_to_user_id = $2)\n        ORDER BY t.created_at DESC, t.id\n        LIMIT 100\n        ",
+  "query": "\n        SELECT t.id, t.external_order_id, o.external_order_id AS order_ref, o.pickup_code,\n               pl.platform_name, o.sla_type, o.sla_deadline, t.status,\n               t.assigned_to_user_id, u.name AS \"assigned_to_name?\",\n               t.assigned_at, t.completed_at, t.notes\n        FROM tickets t\n        JOIN external_orders o ON o.id = t.external_order_id\n        JOIN platforms pl ON pl.id = o.platform_id\n        LEFT JOIN users u ON u.id = t.assigned_to_user_id\n        WHERE ($1::text IS NULL OR t.status = $1)\n          AND ($2::uuid IS NULL OR t.assigned_to_user_id = $2)\n          AND (t.status <> 'handed_over'\n               OR (t.completed_at AT TIME ZONE 'Asia/Jakarta')::date = (now() AT TIME ZONE 'Asia/Jakarta')::date)\n        ORDER BY t.created_at DESC, t.id\n        LIMIT 100\n        ",
   "describe": {
     "columns": [
       {
@@ -91,5 +91,5 @@
       true
     ]
   },
-  "hash": "92617f8a58bd48b420541abc6b37fe4c21e3cf16ad03715f7482f60a8f4c942c"
+  "hash": "22a95bbbf90587a10f67a5dbb7fa0c10561bd52246871b8645349c3804b70834"
 }

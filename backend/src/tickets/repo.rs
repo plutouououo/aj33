@@ -108,7 +108,7 @@ async fn lengkapi(pool: &PgPool, head: TicketHead) -> AppResult<Ticket> {
     })
 }
 
-/// Daftar tiket terbaru di atas; tenggat tetap tampil per baris dan yang lewat ditandai di layar.
+/// Daftar tiket terbaru di atas; yang selesai hanya yang selesai hari ini (waktu Jakarta), tenggat lewat ditandai di layar.
 pub async fn list(
     pool: &PgPool,
     status: Option<&str>,
@@ -127,6 +127,8 @@ pub async fn list(
         LEFT JOIN users u ON u.id = t.assigned_to_user_id
         WHERE ($1::text IS NULL OR t.status = $1)
           AND ($2::uuid IS NULL OR t.assigned_to_user_id = $2)
+          AND (t.status <> 'handed_over'
+               OR (t.completed_at AT TIME ZONE 'Asia/Jakarta')::date = (now() AT TIME ZONE 'Asia/Jakarta')::date)
         ORDER BY t.created_at DESC, t.id
         LIMIT 100
         "#,
